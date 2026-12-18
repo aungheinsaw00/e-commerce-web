@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PricingService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -10,6 +11,8 @@ class ProductVariant extends Model
     use HasFactory;
 
     protected $fillable = ['product_id', 'sku', 'name', 'price_override', 'is_active'];
+
+    protected $hidden = ['price_override'];
 
     protected function casts(): array
     {
@@ -41,13 +44,16 @@ class ProductVariant extends Model
 
     public function getEffectivePriceAttribute(): float
     {
-        return (float) ($this->price_override ?? $this->product->base_price);
+        return app(PricingService::class)->convert($this->price_override ?? $this->product->base_price);
     }
 
     public function getAvailableStockAttribute(): int
     {
         $inv = $this->inventory;
-        if (!$inv) return 0;
+        if (! $inv) {
+            return 0;
+        }
+
         return max(0, $inv->stock_quantity - $inv->reserved_quantity);
     }
 }

@@ -1,6 +1,8 @@
 # Production Hosting
 
-For real traffic: managed MySQL, Redis, S3-compatible storage, queue worker, HTTPS.  
+For the 333 membership release on a DigitalOcean VPS, use [DEPLOY-DIGITALOCEAN.md](DEPLOY-DIGITALOCEAN.md). It includes the required private-image conversion and approval gate. Product images always use persistent private storage; never publish the product directory or serve it from a public bucket.
+
+For real traffic: MySQL, Redis, persistent private storage, queue worker, HTTPS.
 **Local setup:** [README.md](../README.md). **Render demo:** [HOSTING-RENDER.md](HOSTING-RENDER.md).
 
 ## Architecture
@@ -11,7 +13,7 @@ For real traffic: managed MySQL, Redis, S3-compatible storage, queue worker, HTT
 | Worker | `php artisan queue:work redis` |
 | MySQL | Primary database |
 | Redis | Sessions, cache, queues (`REDIS_URL`, not REST token) |
-| S3 / R2 | `FILESYSTEM_DISK=s3` for payment proofs |
+| Persistent private volume | `private` disk for product photos, membership receipts, and order proofs |
 | Pusher | `BROADCAST_CONNECTION=pusher` |
 
 Keep app, DB, and Redis in the same region.
@@ -35,15 +37,15 @@ Keep app, DB, and Redis in the same region.
 
 - [ ] `/up` → 200
 - [ ] Login / logout
-- [ ] Checkout + proof upload (S3)
+- [ ] Verified membership, checkout + private proof upload
 - [ ] Admin payment verify + realtime notification
 - [ ] Worker processes jobs (no growing backlog)
 
 ## Rollback
 
-1. Redeploy previous image  
-2. Restore DB only if migration was destructive  
-3. Re-run smoke tests
+1. Keep maintenance mode and legacy public-image blocks active. Prefer a fix-forward release for the initial membership rollout.
+2. Use a tested membership-aware prior release; do not automatically roll back membership/snapshot migrations or restore a backup over intervening orders.
+3. Follow the full DigitalOcean rollback guidance and re-run guest/member/admin smoke tests.
 
 ## Related
 

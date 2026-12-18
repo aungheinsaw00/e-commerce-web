@@ -1,6 +1,8 @@
 <x-guest-layout>
     <h2 class="text-xl font-bold text-gray-900 dark:text-gray-100 text-center mb-6">Create an Account</h2>
 
+    <p class="mb-6 text-center text-sm text-blue-800">Membership is 5,000 MMK for six months. After registering, submit your payment proof for admin verification.</p>
+
     <form method="POST" action="{{ route('register') }}">
         @csrf
 

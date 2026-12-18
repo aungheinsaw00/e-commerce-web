@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ProductVariant;
 use App\Services\CartService;
 use Illuminate\Http\Request;
 
 class CartController extends Controller
 {
-    public function __construct(private readonly CartService $cartService)
-    {}
+    public function __construct(private readonly CartService $cartService) {}
 
     public function index(Request $request)
     {
@@ -22,9 +22,11 @@ class CartController extends Controller
     {
         $request->validate([
             'variant_id' => ['required', 'integer', 'exists:product_variants,id'],
-            'quantity' => ['required', 'integer', 'min:1'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
         ]);
 
+        $variant = ProductVariant::with('product')->findOrFail($request->integer('variant_id'));
+        abort_unless($variant->is_active && $variant->product?->is_active, 404);
         $cart = $this->cartService->getOrCreateCart($request->user());
         $this->cartService->addItem($cart, $request->integer('variant_id'), $request->integer('quantity'));
 
@@ -35,7 +37,7 @@ class CartController extends Controller
     {
         $request->validate([
             'variant_id' => ['required', 'integer', 'exists:product_variants,id'],
-            'quantity' => ['required', 'integer', 'min:1'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
         ]);
 
         $cart = $this->cartService->getOrCreateCart($request->user());

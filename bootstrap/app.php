@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveMembership;
+use App\Http\Middleware\IsAdmin;
+use App\Http\Middleware\PrivateStoreResponse;
+use App\Http\Middleware\RedirectAdmin;
+use App\Http\Middleware\TrustForwardedProto;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -22,11 +27,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
 
-        $middleware->prepend(\App\Http\Middleware\TrustForwardedProto::class);
+        $middleware->prepend(TrustForwardedProto::class);
+
+        $middleware->web(append: [PrivateStoreResponse::class]);
 
         $middleware->alias([
-            'is_admin' => \App\Http\Middleware\IsAdmin::class,
-            'redirect_admin' => \App\Http\Middleware\RedirectAdmin::class,
+            'active_member' => EnsureActiveMembership::class,
+            'is_admin' => IsAdmin::class,
+            'redirect_admin' => RedirectAdmin::class,
         ]);
     })
     ->withSchedule(function (Schedule $schedule): void {

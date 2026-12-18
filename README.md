@@ -1,6 +1,8 @@
-# CarPart
+# 333 Car Spare Parts & Accessories
 
-E-commerce app for car parts: catalog, cart, pay-by-transfer checkout, payment proof upload, admin verification, and live notifications.
+Laravel membership store for car spare parts and accessories: catalog, cart, pay-by-transfer checkout, payment proof upload, admin verification, and live notifications.
+
+Membership implementation details and verification: [docs/IMPLEMENTATION-333.md](docs/IMPLEMENTATION-333.md).
 
 ## Tech Stack
 
@@ -41,7 +43,7 @@ composer install
 ./vendor/bin/sail npm run build
 ```
 
-4. Migrate and seed:
+4. Migrate and seed **a new disposable local database only**:
 
 ```bash
 ./vendor/bin/sail artisan key:generate
@@ -62,7 +64,7 @@ Admin users come from the database seeder (not a separate command).
 | Customer | `user@carpart.test` | `password` |
 
 - Admin panel: `/admin` (log in as admin first)
-- Re-seed anytime: `./vendor/bin/sail artisan migrate:fresh --seed`
+- Demo accounts are for disposable local development only. Never run demo seeders or `migrate:fresh` against existing or production data. Use `./vendor/bin/sail artisan migrate` for an existing database.
 
 ## Testing
 
@@ -76,7 +78,7 @@ Admin users come from the database seeder (not a separate command).
 
 The home route always reads MySQL when setup is correct. If the error page shows **no database queries**, the app likely never reached the database — often Redis/session, a missing Vite build, or PHP running outside Docker.
 
-Run this **full setup** from the project root in **WSL** (one block, in order):
+For a **new disposable local database**, run this setup from the project root in **WSL**. For an existing database, back it up and replace `migrate:fresh --seed` with `migrate`:
 
 ```bash
 cp .env.example .env
@@ -138,7 +140,7 @@ Start Docker Desktop and wait until it is fully running, then run `./vendor/bin/
 
 ### 500 error or “table doesn’t exist”
 
-Database not set up yet:
+For a new disposable local database only (existing database: use `migrate` without `fresh` or seeders):
 
 ```bash
 ./vendor/bin/sail artisan key:generate
@@ -152,6 +154,14 @@ Run Artisan through Sail, not as root on the host:
 ```bash
 ./vendor/bin/sail artisan migrate --seed
 ```
+
+## Membership and pricing
+
+- Guests can browse product names/descriptions; photos and prices require active membership.
+- Membership costs **5,000 MMK for six months** and starts after manual admin payment verification. Expired access is blocked on every protected request; members can still renew from `/membership`.
+- Product `base_price` and variant overrides are stored in **THB**. Members see **MMK**, initially **160 MMK per THB**. Admin updates apply globally to current prices. New orders retain their rate and price snapshots; existing order values/currencies are preserved.
+- Admin manages catalog, inventory, membership payments, members, orders, and exchange rates from `/admin`.
+- Product images are private. Existing installations must migrate legacy uploads with `php artisan products:privatize-images --source-disk=public` and block old static URLs before launch; see the deployment guide.
 
 ## Deployment
 
@@ -167,8 +177,14 @@ Run Artisan through Sail, not as root on the host:
 
 Free tier sleeps when idle; first load can take 30–60s. Troubleshooting: [docs/HOSTING-RENDER.md](docs/HOSTING-RENDER.md).
 
-### Production
+### DigitalOcean VPS (approval required)
 
-MySQL, Redis, S3 uploads, queue worker, and hardening: [docs/HOSTING-PRODUCTION.md](docs/HOSTING-PRODUCTION.md).
+Development branch: `feature/333-membership-pricing`. Production deployment remains pending owner approval.
+
+[DigitalOcean deployment guide](docs/DEPLOY-DIGITALOCEAN.md) covers backups, non-destructive migrations, private legacy-image conversion, HTTPS, Nginx, workers, scheduler, smoke checks, and rollback. Examples: [.env.digitalocean.example](.env.digitalocean.example), [Nginx](deploy/digitalocean/nginx.conf), [Supervisor](deploy/digitalocean/supervisor.conf).
+
+### Other production hosting
+
+Existing general hosting notes: [docs/HOSTING-PRODUCTION.md](docs/HOSTING-PRODUCTION.md).
 
 Optional Redis on Render: [docs/UPSTASH-PUSHER.md](docs/UPSTASH-PUSHER.md).

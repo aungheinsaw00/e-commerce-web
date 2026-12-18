@@ -26,7 +26,7 @@ class AnalyticsService
      */
     public function getMonthlyEarnings(int $year, int $month): float
     {
-        return (float) Order::whereIn('status', self::VALID_STATUSES)
+        return (float) Order::where('currency', 'MMK')->whereIn('status', self::VALID_STATUSES)
             ->whereYear('created_at', $year)
             ->whereMonth('created_at', $month)
             ->sum('total');
@@ -38,9 +38,12 @@ class AnalyticsService
      */
     public function getYearlyEarningsByMonth(int $year): array
     {
-        $rows = Order::whereIn('status', self::VALID_STATUSES)
+        $monthExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? "CAST(strftime('%m', created_at) AS INTEGER)"
+            : 'MONTH(created_at)';
+        $rows = Order::where('currency', 'MMK')->whereIn('status', self::VALID_STATUSES)
             ->whereYear('created_at', $year)
-            ->selectRaw('MONTH(created_at) as month, SUM(total) as total')
+            ->selectRaw($monthExpression.' as month, SUM(total) as total')
             ->groupBy('month')
             ->pluck('total', 'month');
 
@@ -60,6 +63,7 @@ class AnalyticsService
     {
         return DB::table('orders')
             ->join('users', 'orders.user_id', '=', 'users.id')
+            ->where('orders.currency', 'MMK')
             ->whereIn('orders.status', self::VALID_STATUSES)
             ->selectRaw('users.id as user_id, users.name, users.email, SUM(orders.total) as total_spent')
             ->groupBy('users.id', 'users.name', 'users.email')
@@ -70,7 +74,7 @@ class AnalyticsService
     /**
      * Get paginated order history for a specific user, with optional filters.
      *
-     * @param array $filters Supports: status, date_from, date_to
+     * @param  array  $filters  Supports: status, date_from, date_to
      */
     public function getOrderHistory(User $user, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
@@ -78,15 +82,15 @@ class AnalyticsService
             ->with('orderItems', 'latestPayment', 'paymentMethod')
             ->orderByDesc('created_at');
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
-        if (!empty($filters['date_from'])) {
+        if (! empty($filters['date_from'])) {
             $query->whereDate('created_at', '>=', $filters['date_from']);
         }
 
-        if (!empty($filters['date_to'])) {
+        if (! empty($filters['date_to'])) {
             $query->whereDate('created_at', '<=', $filters['date_to']);
         }
 
@@ -101,10 +105,11 @@ class AnalyticsService
         $now = now();
 
         return [
-            'monthly_earnings'  => $this->getMonthlyEarnings($now->year, $now->month),
-            'total_orders'      => Order::count(),
-            'pending_orders'    => Order::where('status', Order::STATUS_PENDING_PAYMENT)->count(),
-            'total_users'       => \App\Models\User::where('role', 'user')->count(),
+            'currency' => 'MMK',
+            'monthly_earnings' => $this->getMonthlyEarnings($now->year, $now->month),
+            'total_orders' => Order::count(),
+            'pending_orders' => Order::where('status', Order::STATUS_PENDING_PAYMENT)->count(),
+            'total_users' => User::where('role', 'user')->count(),
         ];
     }
 }

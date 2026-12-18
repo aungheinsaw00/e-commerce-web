@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Legacy product photos must never bypass membership authorization.
+    RewriteRule ^storage/products(?:/|$) - [F,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

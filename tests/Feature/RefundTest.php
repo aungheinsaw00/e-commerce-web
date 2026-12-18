@@ -7,7 +7,6 @@ use App\Events\RefundRejected;
 use App\Events\RefundRequested;
 use App\Models\Category;
 use App\Models\Inventory;
-use App\Models\Notification;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Product;
@@ -27,11 +26,11 @@ class RefundTest extends TestCase
     private function createDeliveredOrder(User $user): Order
     {
         $category = Category::factory()->create();
-        $product  = Product::factory()->create(['category_id' => $category->id, 'base_price' => 50.00]);
-        $variant  = ProductVariant::factory()->create(['product_id' => $product->id]);
+        $product = Product::factory()->create(['category_id' => $category->id, 'base_price' => 50.00]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
         Inventory::factory()->create([
-            'variant_id'       => $variant->id,
-            'stock_quantity'   => 50,
+            'variant_id' => $variant->id,
+            'stock_quantity' => 50,
             'reserved_quantity' => 0,
         ]);
 
@@ -46,7 +45,7 @@ class RefundTest extends TestCase
 
     public function test_user_can_request_refund_on_completed_order(): void
     {
-        $user  = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $order = $this->createDeliveredOrder($user);
 
         $this->actingAs($user)
@@ -57,17 +56,17 @@ class RefundTest extends TestCase
 
         $this->assertDatabaseHas('refund_requests', [
             'order_id' => $order->id,
-            'user_id'  => $user->id,
-            'status'   => RefundRequest::STATUS_PENDING,
+            'user_id' => $user->id,
+            'status' => RefundRequest::STATUS_PENDING,
         ]);
     }
 
     public function test_user_cannot_request_refund_on_pending_order(): void
     {
-        $user     = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $category = Category::factory()->create();
-        $product  = Product::factory()->create(['category_id' => $category->id, 'base_price' => 50.00]);
-        $variant  = ProductVariant::factory()->create(['product_id' => $product->id]);
+        $product = Product::factory()->create(['category_id' => $category->id, 'base_price' => 50.00]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
         Inventory::factory()->create(['variant_id' => $variant->id, 'stock_quantity' => 50, 'reserved_quantity' => 0]);
         $cart = app(CartService::class)->getOrCreateCart($user);
         app(CartService::class)->addItem($cart, $variant->id, 1);
@@ -85,14 +84,14 @@ class RefundTest extends TestCase
 
     public function test_duplicate_refund_request_is_rejected(): void
     {
-        $user  = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $order = $this->createDeliveredOrder($user);
 
         RefundRequest::create([
             'order_id' => $order->id,
-            'user_id'  => $user->id,
-            'reason'   => 'First request.',
-            'status'   => RefundRequest::STATUS_PENDING,
+            'user_id' => $user->id,
+            'reason' => 'First request.',
+            'status' => RefundRequest::STATUS_PENDING,
         ]);
 
         $this->actingAs($user)
@@ -107,15 +106,15 @@ class RefundTest extends TestCase
 
     public function test_admin_can_approve_refund_request(): void
     {
-        $admin  = User::factory()->create(['role' => 'admin']);
-        $user   = User::factory()->create(['role' => 'user']);
-        $order  = $this->createDeliveredOrder($user);
+        $admin = User::factory()->activeMember()->create(['role' => 'admin']);
+        $user = User::factory()->activeMember()->create(['role' => 'user']);
+        $order = $this->createDeliveredOrder($user);
 
         $refund = RefundRequest::create([
             'order_id' => $order->id,
-            'user_id'  => $user->id,
-            'reason'   => 'Item broken.',
-            'status'   => RefundRequest::STATUS_PENDING,
+            'user_id' => $user->id,
+            'reason' => 'Item broken.',
+            'status' => RefundRequest::STATUS_PENDING,
         ]);
 
         Event::fake([RefundApproved::class]);
@@ -134,15 +133,15 @@ class RefundTest extends TestCase
 
     public function test_admin_can_reject_refund_request(): void
     {
-        $admin  = User::factory()->create(['role' => 'admin']);
-        $user   = User::factory()->create(['role' => 'user']);
-        $order  = $this->createDeliveredOrder($user);
+        $admin = User::factory()->activeMember()->create(['role' => 'admin']);
+        $user = User::factory()->activeMember()->create(['role' => 'user']);
+        $order = $this->createDeliveredOrder($user);
 
         $refund = RefundRequest::create([
             'order_id' => $order->id,
-            'user_id'  => $user->id,
-            'reason'   => 'Item broken.',
-            'status'   => RefundRequest::STATUS_PENDING,
+            'user_id' => $user->id,
+            'reason' => 'Item broken.',
+            'status' => RefundRequest::STATUS_PENDING,
         ]);
 
         Event::fake([RefundRejected::class]);
@@ -162,7 +161,7 @@ class RefundTest extends TestCase
     {
         Event::fake([RefundRequested::class]);
 
-        $user  = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $order = $this->createDeliveredOrder($user);
 
         $this->actingAs($user)

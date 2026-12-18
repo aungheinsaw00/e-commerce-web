@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Cart;
 use App\Models\CartItem;
-use App\Models\ProductVariant;
+use App\Models\Discount;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +27,7 @@ class CartService
 
         if ($item) {
             $item->increment('quantity', $quantity);
+
             return $item->fresh();
         }
 
@@ -65,7 +66,7 @@ class CartService
         $userCart = Cart::firstOrCreate(['user_id' => $user->id]);
         $guestCart = Cart::where('session_id', $sessionId)->first();
 
-        if (!$guestCart) {
+        if (! $guestCart) {
             return $userCart;
         }
 
@@ -93,9 +94,12 @@ class CartService
         return $userCart->fresh(['items.variant.product']);
     }
 
-    public function getCartSummary(Cart $cart): array
+    public function getCartSummary(Cart $cart, ?string $exchangeRate = null): array
     {
-        $cart->load('items.variant.product.discounts', 'items.variant.inventory');
+        $cart->load(['items.variant.product' => fn ($query) => $query->withTrashed()->with('discounts'), 'items.variant.inventory']);
+
+        $pricing = app(PricingService::class);
+        $exchangeRate ??= $pricing->currentRate();
 
         $items = [];
         $subtotal = 0;
@@ -103,11 +107,15 @@ class CartService
 
         foreach ($cart->items as $cartItem) {
             $variant = $cartItem->variant;
-            $product = $variant->product;
-            $price = $variant->effective_price;
-            $lineTotal = $price * $cartItem->quantity;
+            $product = $variant?->product;
+            if (! $product) {
+                continue;
+            }
+            $priceThb = $variant->price_override ?? $product->base_price;
+            $price = $pricing->convert($priceThb, $exchangeRate);
+            $lineTotal = round($price * $cartItem->quantity, 2);
 
-            $discount = $this->calculateDiscount($product, $cartItem->quantity, $price);
+            $discount = $this->calculateDiscount($product, $cartItem->quantity, $price, $exchangeRate);
             $discountAmount = $discount['amount'];
             $finalLineTotal = $lineTotal - $discountAmount;
 
@@ -116,12 +124,14 @@ class CartService
                 'variant' => $variant,
                 'product' => $product,
                 'unit_price' => $price,
+                'unit_price_thb' => $priceThb,
                 'quantity' => $cartItem->quantity,
                 'line_total' => $lineTotal,
                 'discount_amount' => $discountAmount,
                 'discount_info' => $discount['info'],
                 'final_line_total' => $finalLineTotal,
-                'available_stock' => $variant->available_stock,
+                'available_stock' => $variant->is_active && $product->is_active && ! $product->trashed() ? $variant->available_stock : 0,
+                'catalog_available' => $variant->is_active && $product->is_active && ! $product->trashed(),
             ];
 
             $subtotal += $lineTotal;
@@ -129,14 +139,16 @@ class CartService
         }
 
         return [
+            'currency' => 'MMK',
+            'exchange_rate' => $exchangeRate,
             'items' => $items,
-            'subtotal' => $subtotal,
-            'discount_total' => $discountTotal,
-            'total' => $subtotal - $discountTotal,
+            'subtotal' => round($subtotal, 2),
+            'discount_total' => round($discountTotal, 2),
+            'total' => round($subtotal - $discountTotal, 2),
         ];
     }
 
-    private function calculateDiscount($product, int $quantity, float $unitPrice): array
+    private function calculateDiscount($product, int $quantity, float $unitPrice, string $exchangeRate): array
     {
         $discount = $product->discounts()
             ->active()
@@ -144,29 +156,30 @@ class CartService
             ->orderByDesc('value')
             ->first();
 
-        if (!$discount) {
+        if (! $discount) {
             // Check category-level discounts
-            $discount = \App\Models\Discount::active()
+            $discount = Discount::active()
                 ->forCategory($product->category_id)
                 ->where('min_quantity', '<=', $quantity)
                 ->orderByDesc('value')
                 ->first();
         }
 
-        if (!$discount) {
+        if (! $discount) {
             return ['amount' => 0, 'info' => null];
         }
 
         $lineTotal = $unitPrice * $quantity;
 
         if ($discount->type === 'percentage') {
-            $amount = $lineTotal * ($discount->value / 100);
+            $amount = round($unitPrice * ($discount->value / 100), 2) * $quantity;
         } else {
-            $amount = min($discount->value * $quantity, $lineTotal);
+            // Fixed catalog discounts use the same THB base currency as products.
+            $amount = min(app(PricingService::class)->convert($discount->value, $exchangeRate) * $quantity, $lineTotal);
         }
 
         return [
-            'amount' => round($amount, 2),
+            'amount' => round(min($lineTotal, max(0, $amount)), 2),
             'info' => [
                 'name' => $discount->name,
                 'type' => $discount->type,

@@ -20,7 +20,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <x-admin.stat-card 
             title="Total Orders" 
-            value="{{ $stats['total_orders'] }}" 
+            value="{{ $stats['total_orders'] }}"
             href="{{ route('admin.orders.index') }}"
             color="slate">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -30,7 +30,7 @@
 
         <x-admin.stat-card 
             title="Pending Orders" 
-            value="{{ $stats['pending_orders'] }}" 
+            value="{{ $stats['pending_orders'] }}"
             href="{{ route('admin.orders.index') }}"
             color="amber">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -40,7 +40,7 @@
 
         <x-admin.stat-card 
             title="Total Revenue" 
-            value="${{ number_format($stats['revenue'], 2) }}" 
+            value="{{ $stats['currency'] ?? 'MMK' }} {{ number_format($stats['revenue'], 2) }}"
             href="{{ route('admin.orders.index') }}"
             color="emerald">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -50,7 +50,7 @@
 
         <x-admin.stat-card 
             title="Pending Payments" 
-            value="{{ $stats['pending_payments'] }}" 
+            value="{{ $stats['pending_payments'] }}"
             href="{{ route('admin.orders.index') }}"
             color="sky">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -88,7 +88,7 @@
                                 {{ $order->user->name ?? 'Guest' }}
                             </td>
                             <td class="px-6 py-4 font-bold text-slate-800">
-                                ${{ number_format($order->total, 2) }}
+                                {{ $order->currency }} {{ number_format($order->total, 2) }}
                             </td>
                             <td class="px-6 py-4">
                                 <x-admin.status-badge :status="$order->status" />

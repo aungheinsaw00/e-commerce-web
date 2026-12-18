@@ -25,12 +25,28 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'membership_expires_at' => 'datetime',
         ];
     }
 
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    public function hasActiveMembership(): bool
+    {
+        return $this->is_active && $this->membership_expires_at?->isFuture() === true;
+    }
+
+    public function canViewCatalogDetails(): bool
+    {
+        return $this->is_active && ($this->isAdmin() || $this->hasActiveMembership());
+    }
+
+    public function membershipPayments()
+    {
+        return $this->hasMany(MembershipPayment::class)->latest('id');
     }
 
     public function orders()

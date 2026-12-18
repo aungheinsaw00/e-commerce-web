@@ -12,7 +12,7 @@
     </div>
 
     <h1 class="text-2xl font-bold text-gray-900 mb-2">Pay with {{ $paymentMethod->name }}</h1>
-    <p class="text-sm text-gray-500 mb-8">Transfer the exact amount below, then place your order.</p>
+    <p class="text-sm text-gray-500 mb-8">Place your order first to lock the total, then transfer the amount shown on your order payment page.</p>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div class="lg:col-span-2 space-y-6">
@@ -29,7 +29,7 @@
                 @endif
 
                 <p class="mt-6 text-sm font-semibold text-gray-900">
-                    Amount due: <span class="text-lg">${{ number_format($summary['total'], 2) }}</span>
+                    Amount due: <span class="text-lg">MMK {{ number_format($summary['total'], 2) }}</span>
                 </p>
             </div>
 
@@ -50,8 +50,8 @@
                 </p>
 
                 <button type="submit"
-                    class="w-full bg-gray-900 text-white font-semibold py-3 rounded-xl hover:bg-gray-700 transition">
-                    Place Order — ${{ number_format($summary['total'], 2) }}
+                    class="w-full bg-gray-900 text-white font-semibold py-3 rounded-xl hover:bg-blue-700 transition">
+                    Place Order — MMK {{ number_format($summary['total'], 2) }}
                 </button>
 
                 <a href="{{ route('orders.create') }}" class="block text-center text-sm text-gray-400 hover:text-gray-600">

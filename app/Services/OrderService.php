@@ -6,12 +6,12 @@ use App\Events\OrderPlaced;
 use App\Events\OrderStatusUpdated;
 use App\Exceptions\InvalidOrderTransitionException;
 use App\Models\Cart;
-use App\Models\Discount;
+use App\Models\ExchangeRate;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
-use App\Models\Product;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 class OrderService
@@ -46,10 +46,10 @@ class OrderService
             'returned',
         ],
         // Terminal states — no further transitions allowed
-        Order::STATUS_COMPLETED  => [],
-        Order::STATUS_CANCELLED  => [],
-        Order::STATUS_REFUNDED   => [],
-        'returned'               => [],
+        Order::STATUS_COMPLETED => [],
+        Order::STATUS_CANCELLED => [],
+        Order::STATUS_REFUNDED => [],
+        'returned' => [],
     ];
 
     public function __construct(
@@ -68,7 +68,18 @@ class OrderService
         ?string $notes = null,
     ): Order {
         $order = DB::transaction(function () use ($user, $cart, $paymentMethodId, $notes) {
-            $summary = $this->cartService->getCartSummary($cart);
+            $member = User::lockForUpdate()->findOrFail($user->id);
+            if (! $member->hasActiveMembership()) {
+                throw new AuthorizationException('An active membership is required to order.');
+            }
+            $lockedCart = Cart::lockForUpdate()->findOrFail($cart->id);
+            if ((int) $lockedCart->user_id !== (int) $member->id) {
+                throw new AuthorizationException('This cart belongs to another member.');
+            }
+            // One locked rate makes the totals and snapshot consistent with concurrent admin changes.
+            $rate = ExchangeRate::where('currency_pair', ExchangeRate::PAIR)
+                ->lockForUpdate()->firstOrFail()->rate;
+            $summary = $this->cartService->getCartSummary($lockedCart, $rate);
 
             if (empty($summary['items'])) {
                 throw new \RuntimeException('Cart is empty.');
@@ -76,40 +87,48 @@ class OrderService
 
             // Validate stock availability for all items (pre-check, no lock)
             foreach ($summary['items'] as $item) {
-                if (!$this->inventoryService->checkAvailability($item['variant']->id, $item['quantity'])) {
+                if (! $item['catalog_available']) {
+                    throw new \RuntimeException('A cart item is no longer available. Remove it before checkout.');
+                }
+                if ($item['quantity'] < 1 || $item['quantity'] > 10000) {
+                    throw new \RuntimeException('Order quantities must be between 1 and 10,000.');
+                }
+                if (! $this->inventoryService->checkAvailability($item['variant']->id, $item['quantity'])) {
                     throw new \RuntimeException("Insufficient stock for {$item['product']->name} ({$item['variant']->sku})");
                 }
             }
 
             $order = Order::create([
-                'user_id'           => $user->id,
+                'user_id' => $user->id,
                 'payment_method_id' => $paymentMethodId,
-                'status'            => Order::STATUS_PENDING_PAYMENT,
-                'subtotal'          => $summary['subtotal'],
-                'discount_total'    => $summary['discount_total'],
-                'total'             => $summary['total'],
-                'currency'          => 'USD',
-                'notes'             => $notes,
+                'status' => Order::STATUS_PENDING_PAYMENT,
+                'subtotal' => $summary['subtotal'],
+                'discount_total' => $summary['discount_total'],
+                'total' => $summary['total'],
+                'currency' => 'MMK',
+                'exchange_rate_snapshot' => $rate,
+                'notes' => $notes,
             ]);
 
             // Create initial status history record
             OrderStatusHistory::create([
-                'order_id'    => $order->id,
+                'order_id' => $order->id,
                 'from_status' => null,
-                'to_status'   => $order->status,
-                'note'        => 'Order created.',
+                'to_status' => $order->status,
+                'note' => 'Order created.',
             ]);
 
             foreach ($summary['items'] as $item) {
                 $order->orderItems()->create([
-                    'product_id'             => $item['product']->id,
-                    'variant_id'             => $item['variant']->id,
-                    'product_name_snapshot'  => $item['product']->name,
-                    'sku_snapshot'           => $item['variant']->sku,
-                    'unit_price'             => $item['unit_price'],
-                    'discount_amount'        => $item['discount_amount'] / max($item['quantity'], 1),
-                    'final_price'            => ($item['final_line_total']) / max($item['quantity'], 1),
-                    'quantity'               => $item['quantity'],
+                    'product_id' => $item['product']->id,
+                    'variant_id' => $item['variant']->id,
+                    'product_name_snapshot' => $item['product']->name,
+                    'sku_snapshot' => $item['variant']->sku,
+                    'unit_price' => $item['unit_price'],
+                    'unit_price_thb_snapshot' => $item['unit_price_thb'],
+                    'discount_amount' => $item['discount_amount'] / max($item['quantity'], 1),
+                    'final_price' => ($item['final_line_total']) / max($item['quantity'], 1),
+                    'quantity' => $item['quantity'],
                 ]);
 
                 // Reserve stock (uses lockForUpdate internally)
@@ -120,7 +139,7 @@ class OrderService
                 );
             }
 
-            $this->cartService->clearCart($cart);
+            $this->cartService->clearCart($lockedCart);
 
             return $order->load('orderItems');
         });
@@ -137,7 +156,7 @@ class OrderService
 
     public function cancelOrder(Order $order): void
     {
-        if (!$order->isCancellable()) {
+        if (! $order->isCancellable()) {
             throw new \RuntimeException('Order cannot be cancelled in its current state.');
         }
 
@@ -158,10 +177,10 @@ class OrderService
             $order->update(['status' => Order::STATUS_CANCELLED]);
 
             OrderStatusHistory::create([
-                'order_id'    => $order->id,
+                'order_id' => $order->id,
                 'from_status' => $fromStatus,
-                'to_status'   => Order::STATUS_CANCELLED,
-                'note'        => 'Order cancelled.',
+                'to_status' => Order::STATUS_CANCELLED,
+                'note' => 'Order cancelled.',
             ]);
         });
 
@@ -172,7 +191,7 @@ class OrderService
     // Process Payment (Single Action logic)
     // ----------------------------------------------------------------
 
-    public function processPayment(Order $order, \App\Services\PaymentService $paymentService): void
+    public function processPayment(Order $order, PaymentService $paymentService): void
     {
         $payment = $order->latestPayment;
         $hasProof = $payment && $payment->proof_path;
@@ -213,10 +232,10 @@ class OrderService
             $fresh->update(['status' => Order::STATUS_PAID]);
 
             OrderStatusHistory::create([
-                'order_id'    => $fresh->id,
+                'order_id' => $fresh->id,
                 'from_status' => $fromStatus,
-                'to_status'   => Order::STATUS_PAID,
-                'note'        => 'Payment verified.',
+                'to_status' => Order::STATUS_PAID,
+                'note' => 'Payment verified.',
             ]);
 
             // Sync $order reference for event dispatch
@@ -252,10 +271,10 @@ class OrderService
             $fresh->update(['status' => $newStatus]);
 
             OrderStatusHistory::create([
-                'order_id'    => $fresh->id,
+                'order_id' => $fresh->id,
                 'from_status' => $fromStatus,
-                'to_status'   => $newStatus,
-                'note'        => $note,
+                'to_status' => $newStatus,
+                'note' => $note,
             ]);
 
             // Update the passed-in reference so callers see new status
@@ -280,7 +299,7 @@ class OrderService
             throw new InvalidOrderTransitionException($order->status, $newStatus);
         }
 
-        if (!in_array($newStatus, $allowed, true)) {
+        if (! in_array($newStatus, $allowed, true)) {
             throw new InvalidOrderTransitionException($order->status, $newStatus);
         }
     }

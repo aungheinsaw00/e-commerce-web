@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Discount;
 use App\Models\Inventory;
-use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -46,7 +45,7 @@ class OrderTest extends TestCase
 
     public function test_authenticated_user_can_create_order_from_cart(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $data = $this->createProductWithStock(['base_price' => 15.00], 100);
 
         $cartService = app(CartService::class);
@@ -57,14 +56,14 @@ class OrderTest extends TestCase
         $order = $orderService->createFromCart($user, $cart, $this->paymentMethodId());
 
         $this->assertEquals('pending_payment', $order->status);
-        $this->assertEquals(45.00, (float) $order->total);
+        $this->assertEquals(7200.00, (float) $order->total);
         $this->assertCount(1, $order->orderItems);
         $this->assertEquals(3, $order->orderItems->first()->quantity);
     }
 
     public function test_order_creation_reserves_stock(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $data = $this->createProductWithStock([], 50);
 
         $cartService = app(CartService::class);
@@ -81,7 +80,7 @@ class OrderTest extends TestCase
 
     public function test_order_creation_fails_with_insufficient_stock(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $data = $this->createProductWithStock([], 2);
 
         $cartService = app(CartService::class);
@@ -96,7 +95,7 @@ class OrderTest extends TestCase
 
     public function test_order_creation_clears_cart(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $data = $this->createProductWithStock([], 50);
 
         $cartService = app(CartService::class);
@@ -111,7 +110,7 @@ class OrderTest extends TestCase
 
     public function test_order_cancellation_releases_stock(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $data = $this->createProductWithStock([], 50);
 
         $cartService = app(CartService::class);
@@ -136,7 +135,7 @@ class OrderTest extends TestCase
 
     public function test_discount_applied_to_order(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $data = $this->createProductWithStock(['base_price' => 20.00], 100);
 
         Discount::factory()->create([
@@ -154,15 +153,15 @@ class OrderTest extends TestCase
         $orderService = app(OrderService::class);
         $order = $orderService->createFromCart($user, $cart, $this->paymentMethodId());
 
-        // 2 x $20 = $40 subtotal, 10% off = $4 discount
-        $this->assertEquals(40.00, (float) $order->subtotal);
-        $this->assertEquals(4.00, (float) $order->discount_total);
-        $this->assertEquals(36.00, (float) $order->total);
+        // 2 x 20 THB x 160 = 6,400 MMK; 10% discount = 640 MMK
+        $this->assertEquals(6400.00, (float) $order->subtotal);
+        $this->assertEquals(640.00, (float) $order->discount_total);
+        $this->assertEquals(5760.00, (float) $order->total);
     }
 
     public function test_no_discount_when_below_min_quantity(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $data = $this->createProductWithStock(['base_price' => 10.00], 100);
 
         Discount::factory()->create([
@@ -180,8 +179,8 @@ class OrderTest extends TestCase
         $orderService = app(OrderService::class);
         $order = $orderService->createFromCart($user, $cart, $this->paymentMethodId());
 
-        $this->assertEquals(20.00, (float) $order->subtotal);
+        $this->assertEquals(3200.00, (float) $order->subtotal);
         $this->assertEquals(0.00, (float) $order->discount_total);
-        $this->assertEquals(20.00, (float) $order->total);
+        $this->assertEquals(3200.00, (float) $order->total);
     }
 }

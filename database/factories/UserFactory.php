@@ -30,6 +30,14 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function activeMember(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'membership_expires_at' => now()->addMonthsNoOverflow(6),
+            'is_active' => true,
+        ]);
+    }
+
     public function admin(): static
     {
         return $this->state(fn (array $attributes) => [

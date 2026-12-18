@@ -7,7 +7,7 @@
     @if(auth()->check())
         <meta name="user-id" content="{{ auth()->id() }}">
     @endif
-    <title>CarPart - @yield('title', 'Home')</title>
+    <title>333 Car Spare Parts &amp; Accessories - @yield('title', 'Home')</title>
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,14 +38,22 @@
         </div>
     @endif
 
+    @auth
+        @if(!auth()->user()->isAdmin() && auth()->user()->canViewCatalogDetails())
+            <div class="border-b border-blue-100 bg-blue-50 px-4 py-2 text-center text-sm text-blue-900">
+                Membership active until {{ auth()->user()->membership_expires_at->format('d M Y') }}.
+                <a href="{{ route('membership.show') }}" class="font-semibold underline">Manage membership</a>
+            </div>
+        @endif
+    @endauth
     <main class="flex-1 min-w-0 w-full">
         @yield('content')
     </main>
 
-    <footer class="bg-gray-900 text-gray-400 py-10 mt-16">
+    <footer class="bg-blue-900 text-gray-400 py-10 mt-16">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm">
-            <p class="font-semibold text-white mb-1">CarPart</p>
-            <p>&copy; {{ date('Y') }} CarPart. All rights reserved.</p>
+            <p class="font-semibold text-white mb-1">333 Car Spare Parts &amp; Accessories</p>
+            <p>&copy; {{ date('Y') }} 333 Car Spare Parts &amp; Accessories. All rights reserved.</p>
         </div>
     </footer>
 

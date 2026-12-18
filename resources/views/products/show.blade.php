@@ -3,7 +3,7 @@
 @section('content')
 <h1>{{ $product->name }}</h1>
 <p>{{ $product->description }}</p>
-<p>${{ $product->base_price }}</p>
+@if(auth()->user()?->canViewCatalogDetails())<p>{{ number_format($product->effective_price, 2) }} MMK</p>@else<x-membership-prompt />@endif
 <p>Category: {{ $product->category->name }}</p>
 @foreach($product->variants as $variant)
     <div>{{ $variant->name }} - SKU: {{ $variant->sku }}</div>

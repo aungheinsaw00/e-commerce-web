@@ -1,6 +1,6 @@
 @props(['url' => null, 'alt' => ''])
 
-@if($url)
+@if(auth()->user()?->canViewCatalogDetails() && $url)
     <img src="{{ $url }}" alt="{{ $alt }}" {{ $attributes->merge(['class' => 'h-full w-full object-cover']) }} loading="lazy">
 @else
     <svg {{ $attributes->merge(['class' => 'w-20 h-20 text-gray-300']) }} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

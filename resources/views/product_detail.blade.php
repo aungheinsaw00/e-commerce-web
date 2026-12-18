@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('title', $product->name)
 @section('content')
+@php $canViewDetails = (bool) auth()->user()?->canViewCatalogDetails(); @endphp
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
 
@@ -18,9 +19,9 @@
         {{-- Product Image --}}
         <div class="bg-[#f5f5f7] rounded-[2rem] flex items-center justify-center h-[30rem] lg:h-[40rem] p-12 relative overflow-hidden">
             <x-product-image
-                :url="$product->image_url"
+                :url="$canViewDetails ? $product->image_url : null"
                 :alt="$product->name"
-                class="{{ $product->image_url ? 'h-full w-full max-h-full object-contain' : 'w-48 h-48 text-gray-300' }}"
+                class="{{ $canViewDetails && $product->image_url ? 'h-full w-full max-h-full object-contain' : 'w-48 h-48 text-gray-300' }}"
             />
         </div>
 
@@ -33,22 +34,25 @@
             <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 mb-6">{{ $product->name }}</h1>
 
             {{-- Price & Discount --}}
+            @if($canViewDetails)
             <div class="flex items-center gap-4 mb-8">
-                <span class="text-3xl font-bold text-gray-900">${{ number_format($product->base_price, 2) }}</span>
-                @php $activeDiscount = $product->discounts->first(); @endphp
-                @if($activeDiscount)
-                    <span class="bg-black text-white text-sm px-3 py-1 rounded-full font-bold tracking-wide">
-                        {{ $activeDiscount->type === 'percentage' ? $activeDiscount->value.'% OFF' : '$'.$activeDiscount->value.' OFF' }}
+                <span class="text-3xl font-bold text-gray-900">{{ number_format($product->effective_price, 2) }} MMK</span>
+                @php $activeDiscount = $canViewDetails ? $product->discounts->first() : null; @endphp
+                @if($canViewDetails && $activeDiscount)
+                    <span class="bg-blue-600 text-white text-sm px-3 py-1 rounded-full font-bold tracking-wide">
+                        {{ $activeDiscount->type === 'percentage' ? $activeDiscount->value.'% OFF' : number_format(app(\App\Services\PricingService::class)->convert($activeDiscount->value), 2).' MMK OFF' }}
                     </span>
                 @endif
             </div>
+
+            @endif
 
             <p class="text-lg text-gray-600 leading-relaxed mb-10">{{ $product->description }}</p>
 
             {{-- Add to Cart Form --}}
             <div class="bg-gray-50/50 p-8 rounded-3xl border border-gray-100/80">
                 @if($product->variants->isNotEmpty())
-                    @auth
+                    @if($canViewDetails)
                     <form action="{{ route('cart.add') }}" method="POST" class="space-y-6">
                         @csrf
 
@@ -57,12 +61,12 @@
                         <div>
                             <label for="variant_id" class="block text-sm font-semibold text-gray-900 mb-2">Variant</label>
                             <select name="variant_id" id="variant_id"
-                                class="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-base focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition shadow-sm appearance-none cursor-pointer">
+                                class="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-base focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition shadow-sm appearance-none cursor-pointer">
                                 @foreach($product->variants as $variant)
                                     @if($variant->available_stock > 0)
                                     <option value="{{ $variant->id }}">
                                         {{ $variant->name ?? 'Default' }}
-                                        @if($variant->price_override) — ${{ number_format($variant->price_override, 2) }} @endif
+                                        — {{ number_format($variant->effective_price, 2) }} MMK
                                         ({{ $variant->available_stock }} in stock)
                                     </option>
                                     @endif
@@ -85,7 +89,7 @@
                         <div>
                             <label for="quantity" class="block text-sm font-semibold text-gray-900 mb-2">Quantity</label>
                             <input type="number" name="quantity" id="quantity" value="1" min="1"
-                                class="w-32 bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-base focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition shadow-sm">
+                                class="w-32 bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-base focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition shadow-sm">
                         </div>
 
                         @php
@@ -93,19 +97,13 @@
                         @endphp
                         <button type="submit"
                             @if($totalStock === 0) disabled @endif
-                            class="w-full bg-black text-white font-semibold py-4 rounded-xl hover:bg-gray-800 transition shadow-sm mt-4 text-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                            class="w-full bg-blue-600 text-white font-semibold py-4 rounded-xl hover:bg-blue-700 transition shadow-sm mt-4 text-lg disabled:opacity-50 disabled:cursor-not-allowed">
                             @if($totalStock === 0) Out of Stock @else Add to Cart @endif
                         </button>
                     </form>
                     @else
-                    <div class="space-y-4">
-                        <a href="{{ route('login') }}"
-                           class="block text-center w-full bg-black text-white font-semibold py-4 rounded-xl hover:bg-gray-800 transition shadow-sm">
-                            Log in to Add to Cart
-                        </a>
-                        <p class="text-sm text-gray-500 text-center">or <a href="{{ route('register') }}" class="text-black font-semibold hover:underline">create an account</a></p>
-                    </div>
-                    @endauth
+                        <x-membership-prompt />
+                    @endif
                 @else
                     <p class="text-gray-500 italic text-center py-4">No variants available for this product.</p>
                 @endif

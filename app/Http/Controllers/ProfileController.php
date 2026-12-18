@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -31,7 +32,7 @@ class ProfileController extends Controller
         $validated = $request->validated();
 
         // Handle optional password update
-        if (!empty($validated['password'])) {
+        if (! empty($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);
         } else {
             unset($validated['password']);
@@ -58,6 +59,12 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        if ($user->membershipPayments()->exists() || $user->orders()->exists()) {
+            throw ValidationException::withMessages([
+                'account' => 'Please contact support to close an account with payment or order history.',
+            ])->errorBag('userDeletion');
+        }
 
         DB::transaction(function () use ($user, $request) {
             Auth::logout();

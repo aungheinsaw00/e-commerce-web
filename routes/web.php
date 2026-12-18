@@ -1,15 +1,19 @@
 <?php
 
+use App\Http\Controllers\Admin;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RefundController;
-use App\Http\Controllers\Admin;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/product-media/{product}/{index?}', ProductImageController::class)
+    ->whereNumber('index')->withTrashed()->middleware('auth')->name('products.image');
 
 // Public routes
 Route::middleware('redirect_admin')->group(function () {
@@ -21,21 +25,24 @@ Route::middleware('redirect_admin')->group(function () {
 
 // Authenticated routes
 Route::middleware(['auth', 'redirect_admin'])->group(function () {
-    // Cart (DB-based)
-    Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-    Route::post('/cart', [CartController::class, 'add'])->name('cart.add');
-    Route::patch('/cart', [CartController::class, 'update'])->name('cart.update');
-    Route::delete('/cart', [CartController::class, 'remove'])->name('cart.remove');
+    Route::middleware('active_member')->group(function () {
+        // Cart (DB-based)
+        Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+        Route::post('/cart', [CartController::class, 'add'])->name('cart.add');
+        Route::patch('/cart', [CartController::class, 'update'])->name('cart.update');
+        Route::delete('/cart', [CartController::class, 'remove'])->name('cart.remove');
 
-    // Orders & checkout
-    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
-    Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
-    Route::post('/orders/checkout/method', [OrderController::class, 'selectPaymentMethod'])->name('orders.checkout.method');
-    Route::get('/orders/checkout/instructions', [OrderController::class, 'showInstructions'])->name('orders.checkout.instructions');
-    Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
-    Route::get('/orders/{order}/payment', [OrderController::class, 'payment'])->name('orders.payment');
-    Route::post('/orders/{order}/payment', [OrderController::class, 'submitPayment'])->name('orders.payment.submit');
-    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        // Orders & checkout
+        Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
+        Route::post('/orders/checkout/method', [OrderController::class, 'selectPaymentMethod'])->name('orders.checkout.method');
+        Route::get('/orders/checkout/instructions', [OrderController::class, 'showInstructions'])->name('orders.checkout.instructions');
+        Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+        Route::get('/orders/{order}/payment', [OrderController::class, 'payment'])->name('orders.payment');
+        Route::post('/orders/{order}/payment', [OrderController::class, 'submitPayment'])->name('orders.payment.submit');
+        Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+
+    });
 
     // Profile
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -43,7 +50,7 @@ Route::middleware(['auth', 'redirect_admin'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // Refund requests (user-facing)
-    Route::post('/orders/{order}/refund', [RefundController::class, 'store'])->name('orders.refund.store');
+    Route::post('/orders/{order}/refund', [RefundController::class, 'store'])->middleware('active_member')->name('orders.refund.store');
 });
 
 Route::middleware(['auth'])->group(function () {
@@ -56,8 +63,11 @@ Route::middleware(['auth'])->group(function () {
 // Admin routes
 Route::prefix('admin')->middleware(['auth', 'is_admin'])->name('admin.')->group(function () {
     Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
-    
-    Route::get('notifications', [App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
+
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+
+    Route::get('inventory', [Admin\InventoryController::class, 'index'])->name('inventory.index');
+    Route::patch('inventory/{inventory}', [Admin\InventoryController::class, 'update'])->name('inventory.update');
 
     Route::resource('products', Admin\ProductController::class)->except(['show']);
     Route::resource('categories', Admin\CategoryController::class)->except(['show', 'create', 'edit']);
@@ -89,4 +99,6 @@ Route::get('/dashboard', function () {
     return redirect()->route('home');
 })->middleware('auth')->name('dashboard');
 
+require __DIR__.'/membership.php';
+require __DIR__.'/pricing.php';
 require __DIR__.'/auth.php';

@@ -21,6 +21,7 @@ class CartTest extends TestCase
         $product = Product::factory()->create(['category_id' => $category->id]);
         $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
         Inventory::factory()->create(['variant_id' => $variant->id, 'stock_quantity' => $stock]);
+
         return $variant;
     }
 
@@ -122,8 +123,8 @@ class CartTest extends TestCase
 
         $summary = $cartService->getCartSummary($cart);
 
-        $this->assertEquals(100.00, $summary['subtotal']);
-        $this->assertEquals(100.00, $summary['total']);
+        $this->assertEquals(16000.00, $summary['subtotal']);
+        $this->assertEquals(16000.00, $summary['total']);
         $this->assertCount(1, $summary['items']);
     }
 

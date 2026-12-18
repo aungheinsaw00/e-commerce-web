@@ -33,14 +33,14 @@ class NotificationTest extends TestCase
 
     private function createOrderForUser(User $user): Order
     {
-        $category  = Category::factory()->create();
-        $product   = Product::factory()->create(['category_id' => $category->id, 'base_price' => 10.00]);
-        $variant   = ProductVariant::factory()->create(['product_id' => $product->id]);
+        $category = Category::factory()->create();
+        $product = Product::factory()->create(['category_id' => $category->id, 'base_price' => 10.00]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
         Inventory::factory()->create(['variant_id' => $variant->id, 'stock_quantity' => 50, 'reserved_quantity' => 0]);
-        $pmId      = PaymentMethod::factory()->create()->id;
+        $pmId = PaymentMethod::factory()->create()->id;
 
         $cartService = app(CartService::class);
-        $cart        = $cartService->getOrCreateCart($user);
+        $cart = $cartService->getOrCreateCart($user);
         $cartService->addItem($cart, $variant->id, 1);
 
         return app(OrderService::class)->createFromCart($user, $cart, $pmId);
@@ -48,8 +48,8 @@ class NotificationTest extends TestCase
 
     public function test_admin_receives_notification_on_order_placed(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $user  = User::factory()->create(['role' => 'user']);
+        $admin = User::factory()->activeMember()->create(['role' => 'admin']);
+        $user = User::factory()->activeMember()->create(['role' => 'user']);
 
         $order = $this->createOrderForUser($user);
 
@@ -57,13 +57,13 @@ class NotificationTest extends TestCase
 
         $this->assertDatabaseHas('notifications', [
             'user_id' => $admin->id,
-            'type'    => Notification::TYPE_ORDER_PLACED,
+            'type' => Notification::TYPE_ORDER_PLACED,
         ]);
     }
 
     public function test_user_receives_notification_on_status_update(): void
     {
-        $user  = User::factory()->create(['role' => 'user']);
+        $user = User::factory()->activeMember()->create(['role' => 'user']);
         $order = $this->createOrderForUser($user);
 
         app(NotifyUserOrderStatusUpdated::class)->handle(
@@ -72,61 +72,61 @@ class NotificationTest extends TestCase
 
         $this->assertDatabaseHas('notifications', [
             'user_id' => $user->id,
-            'type'    => Notification::TYPE_ORDER_STATUS_UPDATED,
+            'type' => Notification::TYPE_ORDER_STATUS_UPDATED,
         ]);
     }
 
     public function test_admin_receives_notification_on_refund_requested(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $user  = User::factory()->create(['role' => 'user']);
+        $admin = User::factory()->activeMember()->create(['role' => 'admin']);
+        $user = User::factory()->activeMember()->create(['role' => 'user']);
         $order = $this->createOrderForUser($user);
 
         $refund = RefundRequest::create([
             'order_id' => $order->id,
-            'user_id'  => $user->id,
-            'reason'   => 'Item arrived damaged.',
-            'status'   => RefundRequest::STATUS_PENDING,
+            'user_id' => $user->id,
+            'reason' => 'Item arrived damaged.',
+            'status' => RefundRequest::STATUS_PENDING,
         ]);
 
         app(NotifyAdminRefundRequested::class)->handle(new RefundRequested($refund));
 
         $this->assertDatabaseHas('notifications', [
             'user_id' => $admin->id,
-            'type'    => Notification::TYPE_REFUND_REQUESTED,
+            'type' => Notification::TYPE_REFUND_REQUESTED,
         ]);
     }
 
     public function test_user_receives_notification_on_refund_approved(): void
     {
-        $user  = User::factory()->create(['role' => 'user']);
+        $user = User::factory()->activeMember()->create(['role' => 'user']);
         $order = $this->createOrderForUser($user);
 
         $refund = RefundRequest::create([
             'order_id' => $order->id,
-            'user_id'  => $user->id,
-            'reason'   => 'Not as described.',
-            'status'   => RefundRequest::STATUS_APPROVED,
+            'user_id' => $user->id,
+            'reason' => 'Not as described.',
+            'status' => RefundRequest::STATUS_APPROVED,
         ]);
 
         app(NotifyUserRefundApproved::class)->handle(new RefundApproved($refund));
 
         $this->assertDatabaseHas('notifications', [
             'user_id' => $user->id,
-            'type'    => Notification::TYPE_REFUND_APPROVED,
+            'type' => Notification::TYPE_REFUND_APPROVED,
         ]);
     }
 
     public function test_user_receives_notification_on_refund_rejected(): void
     {
-        $user  = User::factory()->create(['role' => 'user']);
+        $user = User::factory()->activeMember()->create(['role' => 'user']);
         $order = $this->createOrderForUser($user);
 
         $refund = RefundRequest::create([
             'order_id' => $order->id,
-            'user_id'  => $user->id,
-            'reason'   => 'Changed my mind.',
-            'status'   => RefundRequest::STATUS_REJECTED,
+            'user_id' => $user->id,
+            'reason' => 'Changed my mind.',
+            'status' => RefundRequest::STATUS_REJECTED,
             'admin_note' => 'Policy does not allow change of mind refunds.',
         ]);
 
@@ -134,7 +134,7 @@ class NotificationTest extends TestCase
 
         $this->assertDatabaseHas('notifications', [
             'user_id' => $user->id,
-            'type'    => Notification::TYPE_REFUND_REJECTED,
+            'type' => Notification::TYPE_REFUND_REJECTED,
         ]);
     }
 

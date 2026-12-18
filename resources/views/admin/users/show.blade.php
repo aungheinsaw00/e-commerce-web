@@ -49,14 +49,14 @@
                 @if($profile['tier']['raw'] === 'gold')
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 2a1 1 0 011 1v1h1a1 1 0 010 2H6v1a1 1 0 01-2 0V6H3a1 1 0 010-2h1V3a1 1 0 011-1zm0 10a1 1 0 011 1v1h1a1 1 0 110 2H6v1a1 1 0 11-2 0v-1H3a1 1 0 110-2h1v-1a1 1 0 011-1zM12 2a1 1 0 01.967.744L14.146 7.2 17.5 9.134a1 1 0 010 1.732l-3.354 1.935-1.18 4.455a1 1 0 01-1.933 0L9.854 12.8 6.5 10.866a1 1 0 010-1.732l3.354-1.935 1.18-4.455A1 1 0 0112 2z" clip-rule="evenodd"/></svg>
                 @endif
-                {{ $profile['tier']['name'] }} Member
+                {{ $profile['tier']['name'] }} Loyalty Tier
             </span>
         </div>
     </div>
 
     {{-- 2. Financial Summary Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <x-admin.stat-card title="Total Spent" value="${{ number_format($profile['metrics']['total_spent'], 2) }}" color="emerald">
+        <x-admin.stat-card title="Total Spent" value="{{ $profile['metrics']['currency'] ?? 'MMK' }} {{ number_format($profile['metrics']['total_spent'], 2) }}" color="emerald">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
@@ -68,7 +68,7 @@
             </svg>
         </x-admin.stat-card>
 
-        <x-admin.stat-card title="Avg Order Value" value="${{ number_format($profile['metrics']['average_order_value'], 2) }}" color="indigo">
+        <x-admin.stat-card title="Avg Order Value" value="{{ $profile['metrics']['currency'] ?? 'MMK' }} {{ number_format($profile['metrics']['average_order_value'], 2) }}" color="indigo">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
@@ -91,7 +91,7 @@
                             <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/></svg>
                         </div>
                         <h3 class="text-lg font-bold text-slate-800">Top Tier Reached</h3>
-                        <p class="text-sm text-slate-500 mt-1">This user has reached the highest membership tier (Gold).</p>
+                        <p class="text-sm text-slate-500 mt-1">This user has reached the highest loyalty tier (Gold).</p>
                     </div>
                 @else
                     <div class="mt-2">
@@ -105,7 +105,7 @@
                             </div>
                         </div>
                         <p class="text-xs text-slate-500 text-center">
-                            <span class="font-bold text-slate-700">${{ number_format($profile['tier']['remaining'], 2) }}</span> away from {{ $profile['tier']['next_tier_name'] }}
+                            <span class="font-bold text-slate-700">{{ $profile['metrics']['currency'] ?? 'MMK' }} {{ number_format($profile['tier']['remaining'], 2) }}</span> away from {{ $profile['tier']['next_tier_name'] }}
                         </p>
                     </div>
                 @endif
@@ -177,7 +177,7 @@
                                         <x-admin.status-badge :status="$order['status']" />
                                     </td>
                                     <td class="px-6 py-4 font-bold text-slate-800 text-right whitespace-nowrap">
-                                        ${{ number_format($order['total'], 2) }}
+                                        {{ $order['currency'] ?? 'USD' }} {{ number_format($order['total'], 2) }}
                                     </td>
                                 </tr>
                             @empty

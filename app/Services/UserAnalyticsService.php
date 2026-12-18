@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\UserSpending;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -41,14 +42,12 @@ class UserAnalyticsService
      * Build the full user profile data object for admin view.
      * All aggregates are computed via SELECT in a single efficient pass.
      *
-     * @param int $userId
-     * @return array
-     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
+     * @throws ModelNotFoundException
      */
     public function getUserProfile(int $userId): array
     {
         // Cache key per-user — short TTL to keep data fresh for admins
-        $cacheKey = "admin.user_profile.{$userId}";
+        $cacheKey = "admin.user_profile.mmk.{$userId}";
 
         return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($userId) {
             return $this->buildProfile($userId);
@@ -60,7 +59,7 @@ class UserAnalyticsService
      */
     public function forgetCache(int $userId): void
     {
-        Cache::forget("admin.user_profile.{$userId}");
+        Cache::forget("admin.user_profile.mmk.{$userId}");
     }
 
     // ----------------------------------------------------------------
@@ -85,11 +84,11 @@ class UserAnalyticsService
         $tier = $this->fetchTierInfo($userId, (float) $metrics['total_spent']);
 
         return [
-            'user'         => $this->formatUser($user),
-            'metrics'      => $metrics,
-            'order_stats'  => $orderStats,
+            'user' => $this->formatUser($user),
+            'metrics' => $metrics,
+            'order_stats' => $orderStats,
             'recent_orders' => $recentOrders,
-            'tier'         => $tier,
+            'tier' => $tier,
         ];
     }
 
@@ -104,20 +103,22 @@ class UserAnalyticsService
             ->where('user_id', $userId)
             ->selectRaw('
                 COUNT(*) as total_orders,
-                COALESCE(SUM(CASE WHEN status IN (' . $this->inPlaceholders(self::REVENUE_STATUSES) . ') THEN total ELSE 0 END), 0) as total_spent,
+                SUM(CASE WHEN currency = ? THEN 1 ELSE 0 END) as mmk_orders,
+                COALESCE(SUM(CASE WHEN currency = ? AND status IN ('.$this->inPlaceholders(self::REVENUE_STATUSES).') THEN total ELSE 0 END), 0) as total_spent,
                 MAX(created_at) as last_order_date
-            ', array_merge(self::REVENUE_STATUSES))
+            ', array_merge(['MMK', 'MMK'], self::REVENUE_STATUSES))
             ->first();
 
         $totalOrders = (int) ($aggregate->total_orders ?? 0);
-        $totalSpent  = (float) ($aggregate->total_spent ?? 0.0);
+        $totalSpent = (float) ($aggregate->total_spent ?? 0.0);
 
         return [
-            'total_orders'        => $totalOrders,
-            'total_spent'         => round($totalSpent, 2),
-            'average_order_value' => $totalOrders > 0 ? round($totalSpent / $totalOrders, 2) : 0.0,
-            'last_order_date'     => $aggregate->last_order_date,
-            'lifetime_value'      => round($totalSpent, 2), // alias, extensible
+            'currency' => 'MMK',
+            'total_orders' => $totalOrders,
+            'total_spent' => round($totalSpent, 2),
+            'average_order_value' => ($aggregate->mmk_orders ?? 0) > 0 ? round($totalSpent / $aggregate->mmk_orders, 2) : 0.0,
+            'last_order_date' => $aggregate->last_order_date,
+            'lifetime_value' => round($totalSpent, 2), // alias, extensible
         ];
     }
 
@@ -142,17 +143,17 @@ class UserAnalyticsService
 
         // Add human-readable aliases for the view
         return [
-            'pending'          => $stats[Order::STATUS_PENDING_PAYMENT] + $stats[Order::STATUS_PENDING],
-            'confirmed'        => $stats[Order::STATUS_PAID],
-            'processing'       => $stats[Order::STATUS_PROCESSING],
-            'shipped'          => $stats[Order::STATUS_SHIPPED],
-            'delivered'        => $stats[Order::STATUS_COMPLETED],
-            'cancelled'        => $stats[Order::STATUS_CANCELLED],
-            'refunded'         => $stats[Order::STATUS_REFUNDED],
+            'pending' => $stats[Order::STATUS_PENDING_PAYMENT] + $stats[Order::STATUS_PENDING],
+            'confirmed' => $stats[Order::STATUS_PAID],
+            'processing' => $stats[Order::STATUS_PROCESSING],
+            'shipped' => $stats[Order::STATUS_SHIPPED],
+            'delivered' => $stats[Order::STATUS_COMPLETED],
+            'cancelled' => $stats[Order::STATUS_CANCELLED],
+            'refunded' => $stats[Order::STATUS_REFUNDED],
             'return_requested' => $stats['return_requested'],
-            'returned'         => $stats['returned'],
+            'returned' => $stats['returned'],
             // raw map for flexibility
-            '_raw'             => $stats,
+            '_raw' => $stats,
         ];
     }
 
@@ -163,14 +164,15 @@ class UserAnalyticsService
     private function fetchRecentOrders(int $userId): array
     {
         return Order::where('user_id', $userId)
-            ->select('id', 'status', 'total', 'created_at')
+            ->select('id', 'status', 'total', 'currency', 'created_at')
             ->orderByDesc('created_at')
             ->limit(5)
             ->get()
             ->map(fn ($o) => [
-                'id'         => $o->id,
-                'status'     => $o->status,
-                'total'      => (float) $o->total,
+                'id' => $o->id,
+                'status' => $o->status,
+                'total' => (float) $o->total,
+                'currency' => $o->currency,
                 'created_at' => $o->created_at,
             ])
             ->toArray();
@@ -182,25 +184,22 @@ class UserAnalyticsService
 
     private function fetchTierInfo(int $userId, float $computedSpent): array
     {
-        // Prefer stored value from user_spending table (updated transactionally)
-        // Fall back to computing on-the-fly from aggregate query result
-        $spending = UserSpending::where('user_id', $userId)->first();
-
-        $totalSpent = $spending ? (float) $spending->total_spent : $computedSpent;
-        $tierName   = UserSpending::computeTier($totalSpent);
+        // Legacy stored spending has no currency. Derive the display tier from MMK orders.
+        $totalSpent = $computedSpent;
+        $tierName = UserSpending::computeTier($totalSpent);
 
         [$nextThreshold, $nextTierName] = $this->nextTier($tierName, $totalSpent);
 
         $progressPercent = $this->tierProgress($tierName, $totalSpent, $nextThreshold);
 
         return [
-            'name'             => ucfirst($tierName),
-            'raw'              => $tierName,
-            'total_spent'      => round($totalSpent, 2),
-            'next_threshold'   => $nextThreshold,
-            'next_tier_name'   => $nextTierName,
+            'name' => ucfirst($tierName),
+            'raw' => $tierName,
+            'total_spent' => round($totalSpent, 2),
+            'next_threshold' => $nextThreshold,
+            'next_tier_name' => $nextTierName,
             'progress_percent' => $progressPercent,
-            'remaining'        => $nextThreshold !== null ? max(0, round($nextThreshold - $totalSpent, 2)) : 0,
+            'remaining' => $nextThreshold !== null ? max(0, round($nextThreshold - $totalSpent, 2)) : 0,
         ];
     }
 
@@ -209,7 +208,7 @@ class UserAnalyticsService
         return match ($currentTier) {
             UserSpending::TIER_BRONZE => [UserSpending::SILVER_THRESHOLD, 'Silver'],
             UserSpending::TIER_SILVER => [UserSpending::GOLD_THRESHOLD, 'Gold'],
-            default                   => [null, null], // Gold — no next tier
+            default => [null, null], // Gold — no next tier
         };
     }
 
@@ -221,11 +220,13 @@ class UserAnalyticsService
 
         $base = match ($tier) {
             UserSpending::TIER_SILVER => UserSpending::SILVER_THRESHOLD,
-            default                   => 0.0,
+            default => 0.0,
         };
 
         $range = $nextThreshold - $base;
-        if ($range <= 0) return 100;
+        if ($range <= 0) {
+            return 100;
+        }
 
         return (int) min(100, round((($totalSpent - $base) / $range) * 100));
     }
@@ -237,14 +238,14 @@ class UserAnalyticsService
     private function formatUser(User $user): array
     {
         return [
-            'id'         => $user->id,
-            'name'       => $user->name,
-            'email'      => $user->email,
-            'role'       => $user->role,
-            'phone_num'  => $user->phone_num,
-            'address'    => $user->address,
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'phone_num' => $user->phone_num,
+            'address' => $user->address,
             'created_at' => $user->created_at,
-            'is_active'  => $user->is_active,
+            'is_active' => $user->is_active,
         ];
     }
 

@@ -10,7 +10,7 @@ class IsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user()?->isAdmin()) {
+        if (! $request->user()?->isAdmin() || ! $request->user()->is_active) {
             abort(403, 'Unauthorized. Admin access required.');
         }
 

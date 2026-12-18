@@ -10,34 +10,46 @@ class Order extends Model
     use HasFactory;
 
     // Core statuses (existing — do NOT remove)
-    const STATUS_PENDING         = 'pending';
+    const STATUS_PENDING = 'pending';
+
     const STATUS_PENDING_PAYMENT = 'pending_payment';
-    const STATUS_PAID            = 'paid';
-    const STATUS_PROCESSING      = 'processing';
-    const STATUS_SHIPPED         = 'shipped';
-    const STATUS_COMPLETED       = 'completed';
-    const STATUS_CANCELLED       = 'cancelled';
-    const STATUS_REFUNDED        = 'refunded';
+
+    const STATUS_PAID = 'paid';
+
+    const STATUS_PROCESSING = 'processing';
+
+    const STATUS_SHIPPED = 'shipped';
+
+    const STATUS_COMPLETED = 'completed';
+
+    const STATUS_CANCELLED = 'cancelled';
+
+    const STATUS_REFUNDED = 'refunded';
 
     // Extended state machine statuses
     // confirmed ≈ paid (order confirmed after payment verified)
-    const STATUS_CONFIRMED        = 'paid';
+    const STATUS_CONFIRMED = 'paid';
+
     // delivered ≈ completed
-    const STATUS_DELIVERED        = 'completed';
+    const STATUS_DELIVERED = 'completed';
+
     const STATUS_RETURN_REQUESTED = 'return_requested';
-    const STATUS_RETURNED         = 'returned';
+
+    const STATUS_RETURNED = 'returned';
 
     protected $attributes = [
-        'currency' => 'USD',
+        'currency' => 'MMK',
     ];
 
     protected $fillable = [
         'user_id', 'payment_method_id', 'status', 'subtotal', 'discount_total', 'total', 'currency', 'notes',
+        'exchange_rate_snapshot',
     ];
 
     protected function casts(): array
     {
         return [
+            'exchange_rate_snapshot' => 'decimal:4',
             'subtotal' => 'decimal:2',
             'discount_total' => 'decimal:2',
             'total' => 'decimal:2',

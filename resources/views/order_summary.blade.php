@@ -27,16 +27,16 @@
                         {{ $item['product']->name }}
                     </a>
                     <p class="text-xs text-gray-400 mt-0.5">{{ $item['variant']->name ?? 'Default' }}</p>
-                    <p class="text-sm text-gray-700 mt-1">${{ number_format($item['unit_price'], 2) }} each</p>
+                    <p class="text-sm text-gray-700 mt-1">MMK {{ number_format($item['unit_price'], 2) }} each</p>
                     @if($item['discount_info'])
                         <span class="text-xs text-red-500 font-medium">
-                            − ${{ number_format($item['discount_amount'], 2) }} ({{ $item['discount_info']['name'] }})
+                            − MMK {{ number_format($item['discount_amount'], 2) }} ({{ $item['discount_info']['name'] }})
                         </span>
                     @endif
                 </div>
 
                 <div class="flex flex-col items-end justify-between shrink-0">
-                    <p class="font-bold text-gray-900">${{ number_format($item['final_line_total'], 2) }}</p>
+                    <p class="font-bold text-gray-900">MMK {{ number_format($item['final_line_total'], 2) }}</p>
 
                     {{-- Update Quantity --}}
                     <form action="{{ route('cart.update') }}" method="POST" class="flex items-center gap-2">
@@ -68,22 +68,22 @@
                 <div class="space-y-2 text-sm">
                     <div class="flex justify-between text-gray-600">
                         <span>Subtotal</span>
-                        <span>${{ number_format($subtotal, 2) }}</span>
+                        <span>MMK {{ number_format($subtotal, 2) }}</span>
                     </div>
                     @if($discount_total > 0)
                     <div class="flex justify-between text-red-500">
                         <span>Discount</span>
-                        <span>− ${{ number_format($discount_total, 2) }}</span>
+                        <span>− MMK {{ number_format($discount_total, 2) }}</span>
                     </div>
                     @endif
                     <div class="border-t border-gray-100 pt-2 flex justify-between font-bold text-gray-900 text-base">
                         <span>Total</span>
-                        <span>${{ number_format($total, 2) }}</span>
+                        <span>MMK {{ number_format($total, 2) }}</span>
                     </div>
                 </div>
 
                 <a href="{{ route('orders.create') }}"
-                   class="block mt-6 w-full text-center bg-gray-900 text-white font-semibold py-3 rounded-xl hover:bg-gray-700 transition">
+                   class="block mt-6 w-full text-center bg-gray-900 text-white font-semibold py-3 rounded-xl hover:bg-blue-700 transition">
                     Proceed to Checkout
                 </a>
                 <a href="{{ route('products.index') }}"
@@ -102,7 +102,7 @@
         <h2 class="text-lg font-semibold text-gray-700 mb-2">Your cart is empty</h2>
         <p class="text-sm text-gray-400 mb-6">Add some products to get started.</p>
         <a href="{{ route('products.index') }}"
-           class="inline-block bg-gray-900 text-white font-medium px-6 py-2.5 rounded-xl hover:bg-gray-700 transition">
+           class="inline-block bg-gray-900 text-white font-medium px-6 py-2.5 rounded-xl hover:bg-blue-700 transition">
             Browse Products
         </a>
     </div>

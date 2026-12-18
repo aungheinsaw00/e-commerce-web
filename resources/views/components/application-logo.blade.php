@@ -1,1 +1,1 @@
-<img src="{{ asset('images/logo.png') }}" alt="Car Part" {{ $attributes }}>
+<img src="{{ asset('images/logo.png') }}" alt="333 Car Spare Parts &amp; Accessories" {{ $attributes }}>

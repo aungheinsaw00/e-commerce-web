@@ -6,12 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\InventoryService;
-use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly InventoryService $inventoryService)
-    {}
+    public function __construct(private readonly InventoryService $inventoryService) {}
 
     public function index()
     {
@@ -21,7 +19,7 @@ class DashboardController extends Controller
                 Order::STATUS_PENDING,
                 Order::STATUS_PENDING_PAYMENT,
             ])->count(),
-            'revenue' => Order::whereIn('status', ['paid', 'confirmed', 'shipped'])->sum('total'),
+            'revenue' => Order::where('currency', 'MMK')->whereIn('status', ['paid', 'processing', 'shipped', 'completed'])->sum('total'),
             'pending_payments' => Payment::where('status', Payment::STATUS_PENDING)
                 ->whereNotNull('proof_path')
                 ->count(),

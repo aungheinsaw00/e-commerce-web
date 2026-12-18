@@ -35,7 +35,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Private files are delivered only by controllers with session authorization.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

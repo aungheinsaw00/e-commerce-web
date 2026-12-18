@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Product;
 use App\Models\Category;
-use App\Models\ProductVariant;
 use App\Models\Inventory;
+use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Support\StoreCache;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -36,6 +36,7 @@ class ProductController extends Controller
         $this->authorize('create', Product::class);
 
         $categories = Category::where('is_active', true)->get();
+
         return view('admin.products.create', compact('categories'));
     }
 
@@ -44,18 +45,18 @@ class ProductController extends Controller
         $this->authorize('create', Product::class);
 
         $validated = $request->validate([
-            'name'          => 'required|string|max:255',
-            'description'   => 'required|string',
-            'base_price'    => 'required|numeric|min:0',
-            'category_id'   => 'required|exists:categories,id',
-            'image'         => 'nullable|image|max:2048',
-            'sku'           => 'required|string|unique:product_variants,sku',
+            'name' => 'required|string|max:255',
+            'description' => 'required|string',
+            'base_price' => 'required|numeric|min:0|max:99999999.99|decimal:0,2',
+            'category_id' => 'required|exists:categories,id',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,gif,webp|max:2048',
+            'sku' => 'required|string|unique:product_variants,sku',
             'initial_stock' => 'required|integer|min:0',
         ]);
 
         $data = $request->only('name', 'description', 'base_price', 'category_id');
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('products', config('filesystems.product_disk', 'public'));
+            $path = $request->file('image')->store('products', 'private');
             $data['images'] = [$path];
         }
 
@@ -63,12 +64,12 @@ class ProductController extends Controller
 
         $variant = ProductVariant::create([
             'product_id' => $product->id,
-            'sku'        => $validated['sku'],
-            'name'       => 'Default',
+            'sku' => $validated['sku'],
+            'name' => 'Default',
         ]);
 
         Inventory::create([
-            'variant_id'     => $variant->id,
+            'variant_id' => $variant->id,
             'stock_quantity' => $validated['initial_stock'],
         ]);
 
@@ -93,17 +94,17 @@ class ProductController extends Controller
         $this->authorize('update', $product);
 
         $request->validate([
-            'name'        => 'required|string|max:255',
+            'name' => 'required|string|max:255',
             'description' => 'required|string',
-            'base_price'  => 'required|numeric|min:0',
+            'base_price' => 'required|numeric|min:0|max:99999999.99|decimal:0,2',
             'category_id' => 'required|exists:categories,id',
-            'image'       => 'nullable|image|max:2048',
-            'is_active'   => 'boolean',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,gif,webp|max:2048',
+            'is_active' => 'boolean',
         ]);
 
         $data = $request->only('name', 'description', 'base_price', 'category_id', 'is_active');
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('products', config('filesystems.product_disk', 'public'));
+            $path = $request->file('image')->store('products', 'private');
             $data['images'] = [$path];
         }
 

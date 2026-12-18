@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
-use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\User;
 use App\Support\StoreCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -29,7 +29,7 @@ class ProductCatalogTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Phone Holder');
-        $response->assertSee('10.00');
+        $response->assertDontSee('1,600.00');
     }
 
     public function test_inactive_products_hidden_from_index(): void
@@ -66,10 +66,10 @@ class ProductCatalogTest extends TestCase
 
     public function test_product_show_displays_uploaded_image_url(): void
     {
-        Storage::fake('public');
+        Storage::fake('private');
 
         $path = 'products/test-cover.jpg';
-        Storage::disk('public')->put($path, 'fake-image');
+        Storage::disk('private')->put($path, 'fake-image');
 
         $category = Category::factory()->create();
         $product = Product::factory()->create([
@@ -80,7 +80,8 @@ class ProductCatalogTest extends TestCase
         ]);
         ProductVariant::factory()->create(['product_id' => $product->id]);
 
-        $expectedUrl = Storage::disk('public')->url($path);
+        $expectedUrl = route('products.image', $product);
+        $this->actingAs(User::factory()->activeMember()->create());
 
         $this->get('/products/imaged-widget')
             ->assertOk()
@@ -103,10 +104,10 @@ class ProductCatalogTest extends TestCase
 
     public function test_category_filter_cache_invalidates_when_product_image_updated(): void
     {
-        Storage::fake('public');
+        Storage::fake('private');
 
         $path = 'products/filtered-cover.jpg';
-        Storage::disk('public')->put($path, 'fake-image');
+        Storage::disk('private')->put($path, 'fake-image');
 
         $category = Category::factory()->create();
         $product = Product::factory()->create([
@@ -121,7 +122,8 @@ class ProductCatalogTest extends TestCase
         $product->update(['images' => [$path]]);
         StoreCache::forgetProducts();
 
-        $expectedUrl = Storage::disk('public')->url($path);
+        $expectedUrl = route('products.image', $product);
+        $this->actingAs(User::factory()->activeMember()->create());
 
         $this->get('/products?category='.$category->id)
             ->assertOk()
@@ -135,7 +137,7 @@ class ProductCatalogTest extends TestCase
         Product::factory()->create(['name' => 'Fire Ext', 'category_id' => $cat1->id]);
         Product::factory()->create(['name' => 'Sponge', 'category_id' => $cat2->id]);
 
-        $response = $this->get('/products?category=' . $cat1->id);
+        $response = $this->get('/products?category='.$cat1->id);
 
         $response->assertStatus(200);
         $response->assertSee('Fire Ext');
@@ -148,7 +150,8 @@ class ProductCatalogTest extends TestCase
         Product::factory()->create(['name' => 'Cheap', 'base_price' => 5.00, 'category_id' => $category->id]);
         Product::factory()->create(['name' => 'Expensive', 'base_price' => 50.00, 'category_id' => $category->id]);
 
-        $response = $this->get('/products?min_price=10&max_price=100');
+        $this->actingAs(User::factory()->activeMember()->create());
+        $response = $this->get('/products?min_price=1600&max_price=16000');
 
         $response->assertStatus(200);
         $response->assertDontSee('Cheap');

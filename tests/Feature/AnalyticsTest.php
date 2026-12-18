@@ -24,11 +24,11 @@ class AnalyticsTest extends TestCase
     private function createCompletedOrder(User $user, float $price = 100.00): Order
     {
         $category = Category::factory()->create();
-        $product  = Product::factory()->create(['category_id' => $category->id, 'base_price' => $price]);
-        $variant  = ProductVariant::factory()->create(['product_id' => $product->id]);
+        $product = Product::factory()->create(['category_id' => $category->id, 'base_price' => $price]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
         Inventory::factory()->create([
-            'variant_id'       => $variant->id,
-            'stock_quantity'   => 50,
+            'variant_id' => $variant->id,
+            'stock_quantity' => 50,
             'reserved_quantity' => 0,
         ]);
 
@@ -47,17 +47,17 @@ class AnalyticsTest extends TestCase
 
     public function test_monthly_earnings_sums_only_valid_statuses(): void
     {
-        $user     = User::factory()->create();
-        $now      = now();
-        $service  = app(AnalyticsService::class);
+        $user = User::factory()->activeMember()->create();
+        $now = now();
+        $service = app(AnalyticsService::class);
 
         // Create a completed order (valid)
         $this->createCompletedOrder($user, 100.00);
 
         // Create a cancelled order (should NOT count)
         $category = Category::factory()->create();
-        $product  = Product::factory()->create(['category_id' => $category->id, 'base_price' => 200.00]);
-        $variant  = ProductVariant::factory()->create(['product_id' => $product->id]);
+        $product = Product::factory()->create(['category_id' => $category->id, 'base_price' => 200.00]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
         Inventory::factory()->create(['variant_id' => $variant->id, 'stock_quantity' => 50, 'reserved_quantity' => 0]);
         $cart = app(CartService::class)->getOrCreateCart($user);
         app(CartService::class)->addItem($cart, $variant->id, 1);
@@ -72,14 +72,14 @@ class AnalyticsTest extends TestCase
 
     public function test_pending_orders_excluded_from_earnings(): void
     {
-        $user    = User::factory()->create();
-        $now     = now();
+        $user = User::factory()->activeMember()->create();
+        $now = now();
         $service = app(AnalyticsService::class);
 
         // Only pending_payment order — should not count
         $category = Category::factory()->create();
-        $product  = Product::factory()->create(['category_id' => $category->id, 'base_price' => 50.00]);
-        $variant  = ProductVariant::factory()->create(['product_id' => $product->id]);
+        $product = Product::factory()->create(['category_id' => $category->id, 'base_price' => 50.00]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
         Inventory::factory()->create(['variant_id' => $variant->id, 'stock_quantity' => 50, 'reserved_quantity' => 0]);
         $cart = app(CartService::class)->getOrCreateCart($user);
         app(CartService::class)->addItem($cart, $variant->id, 1);
@@ -96,8 +96,8 @@ class AnalyticsTest extends TestCase
 
     public function test_user_spending_aggregation(): void
     {
-        $user1   = User::factory()->create();
-        $user2   = User::factory()->create();
+        $user1 = User::factory()->activeMember()->create();
+        $user2 = User::factory()->activeMember()->create();
         $service = app(AnalyticsService::class);
 
         $this->createCompletedOrder($user1, 150.00);
@@ -118,7 +118,7 @@ class AnalyticsTest extends TestCase
 
     public function test_bronze_tier_for_new_user(): void
     {
-        $user    = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $service = app(DiscountService::class);
 
         $this->assertEquals(UserSpending::TIER_BRONZE, $service->getMemberTier($user));
@@ -126,7 +126,7 @@ class AnalyticsTest extends TestCase
 
     public function test_tier_computed_correctly_on_spending_update(): void
     {
-        $user    = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $service = app(DiscountService::class);
 
         // Bronze → Silver threshold is 1000
@@ -136,7 +136,7 @@ class AnalyticsTest extends TestCase
 
     public function test_gold_tier_for_high_spender(): void
     {
-        $user    = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $service = app(DiscountService::class);
 
         $service->updateUserSpending($user, 6000.00);
@@ -145,7 +145,7 @@ class AnalyticsTest extends TestCase
 
     public function test_tier_accumulates_across_orders(): void
     {
-        $user    = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $service = app(DiscountService::class);
 
         $service->updateUserSpending($user, 800.00);
@@ -157,7 +157,7 @@ class AnalyticsTest extends TestCase
 
     public function test_tier_discount_rates(): void
     {
-        $user    = User::factory()->create();
+        $user = User::factory()->activeMember()->create();
         $service = app(DiscountService::class);
 
         // Bronze

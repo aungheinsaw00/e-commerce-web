@@ -12,12 +12,13 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id', 'product_id', 'variant_id',
         'product_name_snapshot', 'sku_snapshot',
-        'unit_price', 'discount_amount', 'final_price', 'quantity',
+        'unit_price', 'discount_amount', 'final_price', 'quantity', 'unit_price_thb_snapshot',
     ];
 
     protected function casts(): array
     {
         return [
+            'unit_price_thb_snapshot' => 'decimal:2',
             'unit_price' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'final_price' => 'decimal:2',

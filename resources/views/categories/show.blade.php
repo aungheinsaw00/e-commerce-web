@@ -10,7 +10,9 @@
                 <div class="card">
                     <div class="card-body">
                         <h5 class="card-title">{{ $product->name }}</h5>
-                        <p class="card-text">${{ $product->price }}</p>
+                        @if(auth()->user()?->canViewCatalogDetails())
+                            <p class="card-text">{{ number_format($product->effective_price, 2) }} MMK</p>
+                        @endif
                         <a href="{{ route('products.show', $product->slug) }}" class="btn btn-primary">View Details</a>
                     </div>
                 </div>

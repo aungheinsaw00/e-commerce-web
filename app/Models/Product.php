@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Services\SecureUploadService;
+use App\Services\PricingService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -17,13 +17,15 @@ class Product extends Model
         'base_price', 'images', 'is_active',
     ];
 
+    protected $hidden = ['base_price', 'images'];
+
     protected function casts(): array
     {
         return [
-            'base_price'    => 'decimal:2',
-            'images'        => 'array',
+            'base_price' => 'decimal:2',
+            'images' => 'array',
             'compatibility' => 'array',
-            'is_active'     => 'boolean',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -63,7 +65,7 @@ class Product extends Model
 
     public function getEffectivePriceAttribute(): float
     {
-        return (float) $this->base_price;
+        return app(PricingService::class)->convert($this->base_price);
     }
 
     public function getImagePathAttribute(): ?string
@@ -75,11 +77,11 @@ class Product extends Model
 
     public function imageUrl(): ?string
     {
-        if (! $this->image_path) {
+        if (! auth()->user()?->canViewCatalogDetails() || ! $this->image_path) {
             return null;
         }
 
-        return app(SecureUploadService::class)->url($this->image_path);
+        return route('products.image', ['product' => $this->id, 'index' => 0]);
     }
 
     public function getImageUrlAttribute(): ?string

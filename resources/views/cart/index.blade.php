@@ -33,11 +33,11 @@
                             
                             <div class="text-right">
                                 @if($item['quantity'] > 1)
-                                    <p class="text-xs text-gray-400 mb-1 font-medium tracking-wide">${{ number_format(($item['final_line_total'] / $item['quantity']), 2) }} each</p>
+                                    <p class="text-xs text-gray-400 mb-1 font-medium tracking-wide">MMK {{ number_format(($item['final_line_total'] / $item['quantity']), 2) }} each</p>
                                 @endif
-                                <p class="text-xl font-bold text-gray-900">${{ number_format($item['final_line_total'], 2) }}</p>
+                                <p class="text-xl font-bold text-gray-900">MMK {{ number_format($item['final_line_total'], 2) }}</p>
                                 @if($item['discount_amount'] > 0)
-                                    <p class="text-sm text-red-500 font-medium">Saved ${{ number_format($item['discount_amount'] * $item['quantity'], 2) }}</p>
+                                    <p class="text-sm text-red-500 font-medium">Saved MMK {{ number_format($item['discount_amount'], 2) }}</p>
                                 @endif
                             </div>
                         </div>
@@ -58,12 +58,12 @@
                     <div class="space-y-4 text-sm text-gray-600 border-b border-gray-100 pb-6 mb-6">
                         <div class="flex justify-between">
                             <span>Subtotal</span>
-                            <span class="font-medium text-gray-900">${{ number_format($subtotal, 2) }}</span>
+                            <span class="font-medium text-gray-900">MMK {{ number_format($subtotal, 2) }}</span>
                         </div>
                         @if($discount_total > 0)
                         <div class="flex justify-between text-red-500">
                             <span>Discount</span>
-                            <span class="font-medium">-${{ number_format($discount_total, 2) }}</span>
+                            <span class="font-medium">-MMK {{ number_format($discount_total, 2) }}</span>
                         </div>
                         @endif
                         <div class="flex justify-between">
@@ -74,12 +74,12 @@
                     
                     <div class="flex justify-between items-center mb-8">
                         <span class="text-base font-semibold text-gray-900">Total</span>
-                        <span class="text-2xl font-bold text-gray-900">${{ number_format($total, 2) }}</span>
+                        <span class="text-2xl font-bold text-gray-900">MMK {{ number_format($total, 2) }}</span>
                     </div>
                     
                     <form action="{{ route('checkout.process') }}" method="POST">
                         @csrf
-                        <button type="submit" class="w-full bg-black text-white py-4 rounded-xl font-semibold hover:bg-gray-800 transition-colors shadow-sm text-center">
+                        <button type="submit" class="w-full bg-blue-600 text-white py-4 rounded-xl font-semibold hover:bg-blue-700 transition-colors shadow-sm text-center">
                             Proceed to Checkout
                         </button>
                     </form>
@@ -97,7 +97,7 @@
             </svg>
             <h2 class="text-2xl font-semibold text-gray-900 mb-2">Your cart is empty</h2>
             <p class="text-gray-500 mb-8 max-w-md mx-auto">Looks like you haven't added any car parts to your cart yet. Browse our catalog to find what you need.</p>
-            <a href="{{ route('products.index') }}" class="inline-block bg-black text-white font-semibold px-8 py-3.5 rounded-xl hover:bg-gray-800 transition shadow-sm">
+            <a href="{{ route('products.index') }}" class="inline-block bg-blue-600 text-white font-semibold px-8 py-3.5 rounded-xl hover:bg-blue-700 transition shadow-sm">
                 Start Shopping
             </a>
         </div>
