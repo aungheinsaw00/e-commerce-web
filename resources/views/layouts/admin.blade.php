@@ -8,7 +8,7 @@
         <meta name="user-id" content="{{ auth()->id() }}">
     @endif
     <title>333 Admin Panel - @yield('title', 'Dashboard')</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/333-logo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -37,7 +37,7 @@
         
         <!-- Sidebar Brand -->
         <div class="h-16 px-6 border-b border-slate-800 flex items-center gap-3">
-            <img src="{{ asset('images/logo.png') }}" alt="Logo" class="h-8 w-auto filter brightness-0 invert" />
+            <img src="{{ asset('images/333-logo.png') }}" alt="Triple Three Auto Parts Stores logo" class="h-12 w-12 shrink-0 rounded-lg bg-white object-contain" />
             <div>
                 <span class="font-bold text-white tracking-wide text-lg">333</span>
                 <span class="text-[10px] block text-sky-400 font-semibold tracking-wider uppercase -mt-1">Admin Console</span>

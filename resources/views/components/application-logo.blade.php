@@ -1,1 +1,1 @@
-<img src="{{ asset('images/logo.png') }}" alt="333 Car Spare Parts &amp; Accessories" {{ $attributes }}>
+<img src="{{ asset('images/333-logo.png') }}" alt="Triple Three Auto Parts Stores logo" {{ $attributes->merge(['class' => 'object-contain']) }}>

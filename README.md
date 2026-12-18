@@ -177,6 +177,10 @@ Run Artisan through Sail, not as root on the host:
 - Admin manages catalog, inventory, membership payments, members, orders, and exchange rates from `/admin`.
 - Product images are private. Existing installations must migrate legacy uploads with `php artisan products:privatize-images --source-disk=public` and block old static URLs before launch; see the deployment guide.
 
+## Facebook product candidates
+
+The supplied initial Facebook batch can be previewed and imported as inactive drafts without overwriting existing products. The supplied logo and owner-confirmed public phone number are included. See [Facebook import and admin review](docs/FACEBOOK-IMPORT-333.md) for commands, provenance, missing photo/price/stock details, and publishing requirements.
+
 ## Deployment
 
 ### Render (free demo)

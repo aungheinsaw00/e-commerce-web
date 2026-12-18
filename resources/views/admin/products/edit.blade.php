@@ -3,6 +3,15 @@
 @section('title', 'Edit Product')
 
 @section('content')
+@php
+    $importMetadata = $product->import_metadata ?? [];
+    $isFacebookImport = ($importMetadata['source'] ?? null) === 'facebook_333';
+    $facebookSourceUrl = $importMetadata['source_url'] ?? null;
+    $validFacebookUrl = fn ($url) => is_string($url)
+        && parse_url($url, PHP_URL_SCHEME) === 'https'
+        && in_array(strtolower((string) parse_url($url, PHP_URL_HOST)), ['facebook.com', 'www.facebook.com', 'm.facebook.com'], true);
+    $sourcePhotoLinks = array_values(array_filter($importMetadata['source_photo_links'] ?? [], $validFacebookUrl));
+@endphp
 <div class="space-y-8 max-w-5xl mx-auto">
     <!-- Top Action bar -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm shadow-slate-100/40">
@@ -19,6 +28,46 @@
             </a>
         </div>
     </div>
+
+    @if($isFacebookImport)
+        <section class="rounded-2xl border border-sky-200 bg-sky-50 p-6 text-sm text-sky-950" aria-labelledby="facebook-import-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="facebook-import-heading" class="text-lg font-bold">Facebook import review</h2>
+                <span class="rounded-full border border-sky-200 bg-white px-3 py-1 text-xs font-semibold">{{ $product->is_active ? 'Reviewed product' : 'Inactive draft' }}</span>
+            </div>
+            <p class="mt-2 leading-relaxed">This candidate was supplied from a 333 Facebook post. Its initial price and inventory are unconfirmed. The Facebook reference links are for admin review and do not load or publish product photos.</p>
+            <dl class="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                    <dt class="font-semibold">Fitment to verify</dt>
+                    <dd class="mt-1 leading-relaxed">{{ $importMetadata['compatibility_notes'] ?? 'Confirm the exact vehicle, year, engine or gearbox, and part number.' }}</dd>
+                </div>
+                <div>
+                    <dt class="font-semibold">Catalog identifiers</dt>
+                    <dd class="mt-1">{{ $product->variants->pluck('sku')->join(', ') }}</dd>
+                    @if($importMetadata['temporary_sku'] ?? false)
+                        <dd class="mt-1 text-xs leading-relaxed">FB333 identifiers are temporary internal references, not OEM part numbers.</dd>
+                    @endif
+                    @if(!empty($importMetadata['source_brand']))
+                        <dd class="mt-1 text-xs leading-relaxed">Brand label to verify: {{ $importMetadata['source_brand'] }}</dd>
+                    @endif
+                    @if(!empty($importMetadata['oem_number']))
+                        <dd class="mt-1">Supplied OEM reference: {{ $importMetadata['oem_number'] }}</dd>
+                    @endif
+                </div>
+            </dl>
+            <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                @if($validFacebookUrl($facebookSourceUrl))
+                    <a href="{{ $facebookSourceUrl }}" target="_blank" rel="noopener noreferrer" class="font-semibold underline decoration-sky-400 underline-offset-4">Open source post</a>
+                @endif
+                @foreach($sourcePhotoLinks as $photoLink)
+                    <a href="{{ $photoLink }}" target="_blank" rel="noopener noreferrer" class="font-semibold underline decoration-sky-400 underline-offset-4">Source photo reference {{ $loop->iteration }}</a>
+                @endforeach
+            </div>
+            @if(!$product->image_path)
+                <p class="mt-4 font-semibold">No product photo was included in the import. Upload the correct original photo through Product Media.</p>
+            @endif
+        </section>
+    @endif
 
     <!-- Error Alerts -->
     @if($errors->any())
@@ -84,13 +133,17 @@
                                        placeholder="0.00"
                                        value="{{ old('base_price', $product->base_price) }}" required>
                             </div>
+                            @if($isFacebookImport && !($importMetadata['price_confirmed'] ?? false))
+                                <p class="mt-2 text-xs font-medium leading-relaxed text-amber-700">The imported 0.00 value is a placeholder. Enter the confirmed THB selling price before displaying this product in the store.</p>
+                            @endif
                         </div>
 
                         <!-- Stock Status Helper -->
                         <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 flex items-center justify-between">
                             <div>
                                 <span class="block text-xxs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Availability</span>
-                                <span class="text-xs text-slate-500 font-medium">To modify exact variant stocks, edit individual inventory listings.</span>
+                                <span class="text-xs text-slate-500 font-medium">Update quantities in the inventory listings before confirming availability.</span>
+                                <a href="{{ route('admin.inventory.index') }}" class="mt-2 block text-xs font-semibold text-sky-700 underline underline-offset-4">Manage inventory</a>
                             </div>
                         </div>
                     </div>
@@ -100,6 +153,25 @@
             <!-- Right Column: Status & Media -->
             <div class="space-y-8">
                 
+                @if($isFacebookImport)
+                    <x-admin.card title="Review before publication">
+                        <div class="space-y-4 text-sm text-slate-700">
+                            <p class="text-xs leading-relaxed text-slate-500">Review the source, description, exact fitment and original photo. Complete both confirmations before enabling Display in store.</p>
+                            <input type="hidden" name="confirm_import_price" value="0">
+                            <label class="flex items-start gap-3" for="confirm_import_price">
+                                <input type="checkbox" name="confirm_import_price" id="confirm_import_price" value="1" {{ old('confirm_import_price', $importMetadata['price_confirmed'] ?? false) ? 'checked' : '' }} class="mt-0.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500">
+                                <span>I have confirmed the THB selling price.</span>
+                            </label>
+                            <input type="hidden" name="confirm_import_stock" value="0">
+                            <label class="flex items-start gap-3" for="confirm_import_stock">
+                                <input type="checkbox" name="confirm_import_stock" id="confirm_import_stock" value="1" {{ old('confirm_import_stock', $importMetadata['stock_confirmed'] ?? false) ? 'checked' : '' }} class="mt-0.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500">
+                                <span>I have checked current inventory and availability.</span>
+                            </label>
+                            <p class="text-xs leading-relaxed text-slate-500">You can save an incomplete review while leaving the product inactive.</p>
+                        </div>
+                    </x-admin.card>
+                @endif
+
                 <!-- Category Settings -->
                 <x-admin.card title="Categorization">
                     <div>

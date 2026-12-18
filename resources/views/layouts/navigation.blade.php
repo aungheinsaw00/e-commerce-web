@@ -3,7 +3,7 @@
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="flex min-h-16 items-center justify-between gap-4">
             <a href="{{ auth()->user()?->isAdmin() ? route('admin.dashboard') : route('home') }}" class="flex shrink-0 items-center gap-2 py-2 text-blue-800" aria-label="333 Car Spare Parts & Accessories home">
-                <img src="{{ asset('images/logo.png') }}" alt="" class="h-9 w-auto" />
+                <img src="{{ asset('images/333-logo.png') }}" alt="Triple Three Auto Parts Stores logo" class="h-12 w-12 shrink-0 object-contain" />
                 <span class="font-bold leading-tight">333 <span class="hidden text-xs font-medium lg:block">Car Spare Parts &amp; Accessories</span></span>
             </a>
             <div class="hidden items-center gap-5 text-sm font-medium md:flex">

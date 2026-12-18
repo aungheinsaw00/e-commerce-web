@@ -14,16 +14,17 @@ class Product extends Model
 
     protected $fillable = [
         'name', 'slug', 'description', 'category_id', 'brand_id', 'made_in', 'compatibility',
-        'base_price', 'images', 'is_active',
+        'base_price', 'images', 'is_active', 'import_metadata',
     ];
 
-    protected $hidden = ['base_price', 'images'];
+    protected $hidden = ['base_price', 'images', 'import_metadata'];
 
     protected function casts(): array
     {
         return [
             'base_price' => 'decimal:2',
             'images' => 'array',
+            'import_metadata' => 'array',
             'compatibility' => 'array',
             'is_active' => 'boolean',
         ];

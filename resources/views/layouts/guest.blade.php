@@ -7,6 +7,8 @@
 
         <title>333 Car Spare Parts &amp; Accessories</title>
 
+        <link rel="icon" type="image/png" href="{{ asset('images/333-logo.png') }}">
+
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
@@ -18,7 +20,7 @@
         <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-blue-50">
             <div>
                 <a href="/">
-                    <x-application-logo class="mx-auto w-20 h-20" />
+                    <x-application-logo class="mx-auto h-40 w-40" />
                     <p class="mt-3 text-center font-bold text-blue-800">333 Car Spare Parts &amp; Accessories</p>
                 </a>
             </div>

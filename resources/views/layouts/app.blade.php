@@ -8,7 +8,7 @@
         <meta name="user-id" content="{{ auth()->id() }}">
     @endif
     <title>333 Car Spare Parts &amp; Accessories - @yield('title', 'Home')</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/333-logo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -53,6 +53,10 @@
     <footer class="bg-blue-900 text-gray-400 py-10 mt-16">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm">
             <p class="font-semibold text-white mb-1">333 Car Spare Parts &amp; Accessories</p>
+            <div class="my-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-blue-100">
+                <a href="tel:{{ preg_replace('/[^+0-9]/', '', config('storefront.phone')) }}" class="hover:text-white">{{ config('storefront.phone') }}</a>
+                <a href="{{ config('storefront.facebook_url') }}" target="_blank" rel="noopener noreferrer" class="hover:text-white">333 Facebook Page</a>
+            </div>
             <p>&copy; {{ date('Y') }} 333 Car Spare Parts &amp; Accessories. All rights reserved.</p>
         </div>
     </footer>

@@ -30,12 +30,26 @@
         </div>
     </div>
 
+    <div class="flex flex-wrap items-center gap-3" aria-label="Catalog views">
+        <a href="{{ route('admin.products.index') }}" class="rounded-xl border px-4 py-2 text-sm font-semibold {{ !request('import_source') ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-600 hover:text-sky-700' }}">All products</a>
+        <a href="{{ route('admin.products.index', ['import_source' => 'facebook_333', 'status' => 'draft']) }}" class="rounded-xl border px-4 py-2 text-sm font-semibold {{ request('import_source') === 'facebook_333' && request('status') === 'draft' ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-600 hover:text-sky-700' }}">Facebook drafts to review</a>
+        @if(request('import_source') === 'facebook_333')
+            <p class="w-full rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-900">Imported candidates remain hidden from the store until their THB price, inventory, fitment, and product photo have been reviewed.</p>
+        @endif
+    </div>
+
     <!-- Responsive Layout wrapper -->
     <div class="flex flex-col lg:flex-row gap-8">
         
         <!-- Sidebar Filters (Vertical on Desktop, Horizontal Scroll on Mobile) -->
         <aside class="w-full lg:w-60 shrink-0">
             <form method="GET" action="{{ route('admin.products.index') }}" id="filter-form">
+                @if(request('import_source') === 'facebook_333')
+                    <input type="hidden" name="import_source" value="facebook_333">
+                @endif
+                @if(request('status') === 'draft')
+                    <input type="hidden" name="status" value="draft">
+                @endif
                 <!-- Mobile Horizontal Chips -->
                 <div class="lg:hidden">
                     <span class="text-xxs font-bold text-slate-400 uppercase tracking-widest block mb-2">Category Filters</span>
@@ -106,6 +120,10 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                     @foreach($products as $product)
                     @php
+                        $importMetadata = $product->import_metadata ?? [];
+                        $isFacebookImport = ($importMetadata['source'] ?? null) === 'facebook_333';
+                        $priceAwaitingReview = $isFacebookImport && !($importMetadata['price_confirmed'] ?? false);
+                        $stockAwaitingReview = $isFacebookImport && !($importMetadata['stock_confirmed'] ?? false);
                         $totalStock = 0;
                         $totalReserved = 0;
                         foreach($product->variants as $variant) {
@@ -138,10 +156,17 @@
                             <div class="absolute top-4 left-4 flex flex-col gap-1.5">
                                 @if(!$product->is_active)
                                     <span class="bg-rose-500 text-white text-xxs px-2.5 py-1 rounded-full font-bold tracking-wider border border-rose-600/10 shadow-sm shadow-rose-100">
-                                        INACTIVE
+                                        {{ $isFacebookImport ? 'DRAFT' : 'INACTIVE' }}
                                     </span>
                                 @endif
-                                <x-admin.status-badge :status="$stockStatus" />
+                                @if($isFacebookImport)
+                                    <span class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xxs font-bold tracking-wider text-sky-800">FACEBOOK IMPORT</span>
+                                @endif
+                                @if($stockAwaitingReview)
+                                    <span class="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xxs font-semibold text-amber-800">Stock awaiting review</span>
+                                @else
+                                    <x-admin.status-badge :status="$stockStatus" />
+                                @endif
                             </div>
                         </div>
 
@@ -149,12 +174,19 @@
                         <div class="p-5 flex-1 flex flex-col bg-white">
                             <div class="flex justify-between items-start mb-2 gap-4">
                                 <span class="text-xxs font-bold tracking-wider text-slate-400 uppercase truncate">{{ $product->category?->name ?? 'Uncategorized' }}</span>
-                                <span class="text-base font-extrabold tracking-tight text-slate-800 shrink-0">THB {{ number_format($product->base_price, 2) }}</span>
+                                @if($priceAwaitingReview)
+                                    <span class="text-right text-xs font-semibold text-amber-700">Price awaiting review</span>
+                                @else
+                                    <span class="text-base font-extrabold tracking-tight text-slate-800 shrink-0">THB {{ number_format($product->base_price, 2) }}</span>
+                                @endif
                             </div>
                             <h3 class="font-bold text-slate-800 text-sm leading-snug group-hover:text-sky-500 transition-colors line-clamp-2 mb-4">
                                 {{ $product->name }}
                             </h3>
                             
+                            @if($isFacebookImport && !$product->image_path)
+                                <p class="mb-3 text-xs font-medium text-slate-500">No product photo uploaded</p>
+                            @endif
                             <div class="mt-auto space-y-3">
                                 <!-- Inventory Details Container -->
                                 <div class="bg-slate-50/50 rounded-xl p-3 border border-slate-100">
