@@ -74,6 +74,20 @@ Admin users come from the database seeder (not a separate command).
 
 ## Troubleshooting
 
+### Tests fail with `UnableToCreateDirectory` in `storage/framework/testing`
+
+Run tests with `./vendor/bin/sail test` so generated files belong to Sail's normal user. A previous `docker compose exec` command without `--user sail` can create root-owned fake-storage folders or PHPUnit cache files.
+
+For this project's default `sail` user, repair only the generated test paths, then retry:
+
+```bash
+docker compose exec --user root laravel.test chown -hR sail:sail /var/www/html/storage/framework/testing
+docker compose exec --user root laravel.test chown -h sail:sail /var/www/html/.phpunit.result.cache
+./vendor/bin/sail test
+```
+
+The second command is only needed if that cache file exists. If you configured a different `APP_USER`, substitute its user/group. These paths contain test artifacts; this repair does not change application uploads or database records. For direct Compose test commands, explicitly use `docker compose exec --user sail laravel.test php artisan test`.
+
 ### Home page error and “No database queries”
 
 The home route always reads MySQL when setup is correct. If the error page shows **no database queries**, the app likely never reached the database — often Redis/session, a missing Vite build, or PHP running outside Docker.
