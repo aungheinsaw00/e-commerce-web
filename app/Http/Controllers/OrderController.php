@@ -21,7 +21,7 @@ class OrderController extends Controller
     public function index(Request $request)
     {
         $orders = Order::where('user_id', $request->user()->id)
-            ->with('orderItems', 'latestPayment', 'paymentMethod', 'user')
+            ->with('orderItems', 'latestPayment', 'paymentMethod', 'shipment', 'user', 'shipment')
             ->orderByDesc('created_at')
             ->paginate(15);
 
@@ -43,7 +43,7 @@ class OrderController extends Controller
     {
         $paymentMethodId = $request->session()->get('checkout.payment_method_id');
 
-        if (!$paymentMethodId) {
+        if (! $paymentMethodId) {
             return redirect()->route('orders.create')
                 ->with('error', 'Please select a payment method first.');
         }
@@ -128,7 +128,7 @@ class OrderController extends Controller
             return redirect()->route('orders.show', $order);
         }
 
-        $order->load('orderItems', 'latestPayment', 'paymentMethod');
+        $order->load('orderItems', 'latestPayment', 'paymentMethod', 'shipment');
         $user = $request->user();
 
         return view('orders.payment', compact('order', 'user'));
@@ -145,7 +145,7 @@ class OrderController extends Controller
 
         $payment = $order->latestPayment;
 
-        if (!$payment) {
+        if (! $payment) {
             $payment = $this->paymentService->initiatePayment($order);
         }
 
@@ -175,7 +175,7 @@ class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        $order->load('orderItems', 'latestPayment', 'paymentMethod');
+        $order->load('orderItems', 'latestPayment', 'paymentMethod', 'shipment');
         $user = $request->user();
 
         return view('orders.show', compact('order', 'user'));

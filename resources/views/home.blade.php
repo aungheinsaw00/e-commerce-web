@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('title', 'Home')
 @section('content')
+<div class="mx-auto max-w-7xl space-y-4 px-4 pt-6 sm:px-6 lg:px-8">
+    <x-free-trial-banner />
+    <x-announcements :announcements="$announcements" />
+</div>
 @php $canViewDetails = (bool) auth()->user()?->canViewCatalogDetails(); @endphp
 
 {{-- Hero --}}
@@ -66,6 +70,7 @@
                     <h3 class="font-bold text-gray-900 text-base leading-snug group-hover:text-blue-600 transition-colors line-clamp-2 flex-1">
                         {{ $product->name }}
                     </h3>
+                    <x-product-availability :product="$product" class="mt-3" />
                     @if($canViewDetails)
                     <div class="mt-4 flex items-end justify-between">
                         <span class="text-xl font-bold tracking-tight text-gray-900">{{ number_format($product->effective_price, 2) }} MMK</span>
@@ -92,7 +97,7 @@
 <section class="py-24 bg-white border-t border-gray-100">
     <div class="max-w-4xl mx-auto px-4 text-center">
         <h2 class="text-4xl font-bold tracking-tight text-gray-900 mb-4">Ready to get started?</h2>
-        <p class="text-lg text-gray-500 mb-10">Membership is 5,000 MMK for six months. Your access starts after our admin verifies your payment.</p>
+        <p class="text-lg text-gray-500 mb-10">New customers get 30 days of free member access after verifying their email. After the trial, membership is 5,000 MMK for six months, activated after admin payment verification.</p>
         <div class="flex flex-col sm:flex-row gap-4 justify-center">
             <a href="{{ route('register') }}" class="bg-blue-600 text-white font-semibold px-8 py-4 rounded-full hover:scale-105 transition-transform shadow-md">Create Account</a>
             <a href="{{ route('login') }}" class="bg-gray-100 text-gray-900 font-semibold px-8 py-4 rounded-full hover:bg-gray-200 transition-colors">Sign In</a>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Announcement;
 use App\Models\Category;
 use App\Support\CatalogQuery;
 use App\Support\StoreCache;
@@ -16,6 +17,8 @@ class HomeController extends Controller
             ->whereHas('discounts', fn ($q) => $q->active())
             ->take(4)->get();
 
-        return view('home', compact('categories', 'discountedProducts'));
+        $announcements = Announcement::visibleTo(auth()->user())->get();
+
+        return view('home', compact('categories', 'discountedProducts', 'announcements'));
     }
 }

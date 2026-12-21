@@ -112,12 +112,7 @@
                                         <span class="text-sm font-medium text-blue-700">Member pricing</span>
                                     @endif
                                 </div>
-                                @php $stock = $product->defaultVariant?->available_stock ?? 0; @endphp
-                                @if($stock > 0)
-                                    <span class="text-xs bg-green-50 text-green-700 px-2 py-1 rounded-md font-medium border border-green-200">In stock</span>
-                                @else
-                                    <span class="text-xs bg-red-50 text-red-700 px-2 py-1 rounded-md font-medium border border-red-200">Out of stock</span>
-                                @endif
+                                <x-product-availability :product="$product" class="text-right" />
                             </div>
                         </div>
                     </a>

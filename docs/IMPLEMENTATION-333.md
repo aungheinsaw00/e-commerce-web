@@ -1,5 +1,7 @@
 # 333 implementation summary
 
+The December 21 extension adds verified-customer trials, availability/ETA, preorders, shipment tracking and announcements. See [the current feature and upgrade guide](TRIALS-PREORDERS-ANNOUNCEMENTS.md); the original membership implementation below describes the December 18 baseline.
+
 Development branch: `feature/333-membership-pricing`. No production deployment, application-database migration, or production image conversion has been performed. Existing working-tree data and application secrets were left intact.
 
 ## Delivered behavior

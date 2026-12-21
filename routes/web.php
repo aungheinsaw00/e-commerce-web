@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MemberDashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
@@ -94,10 +95,11 @@ Route::prefix('admin')->middleware(['auth', 'is_admin'])->name('admin.')->group(
 
 });
 
-// Dashboard redirect for Breeze compatibility
-Route::get('/dashboard', function () {
-    return redirect()->route('home');
-})->middleware('auth')->name('dashboard');
+Route::get('/dashboard', MemberDashboardController::class)
+    ->middleware(['auth', 'redirect_admin'])->name('dashboard');
+
+require __DIR__.'/member-features.php';
+require __DIR__.'/announcements.php';
 
 require __DIR__.'/membership.php';
 require __DIR__.'/pricing.php';

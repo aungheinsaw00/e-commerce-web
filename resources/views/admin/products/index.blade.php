@@ -187,6 +187,7 @@
                             @if($isFacebookImport && !$product->image_path)
                                 <p class="mb-3 text-xs font-medium text-slate-500">No product photo uploaded</p>
                             @endif
+                            <x-product-availability :product="$product" class="mb-3" />
                             <div class="mt-auto space-y-3">
                                 <!-- Inventory Details Container -->
                                 <div class="bg-slate-50/50 rounded-xl p-3 border border-slate-100">

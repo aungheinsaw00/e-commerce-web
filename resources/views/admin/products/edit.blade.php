@@ -95,6 +95,7 @@
             
             <!-- Left 2 Columns: Main Info -->
             <div class="lg:col-span-2 space-y-8">
+                @include('admin.products.partials.availability-fields')
                 <!-- Product Information Card -->
                 <x-admin.card title="Basic Information">
                     <div class="space-y-6">

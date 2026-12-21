@@ -41,7 +41,7 @@
     @auth
         @if(!auth()->user()->isAdmin() && auth()->user()->canViewCatalogDetails())
             <div class="border-b border-blue-100 bg-blue-50 px-4 py-2 text-center text-sm text-blue-900">
-                Membership active until {{ auth()->user()->membership_expires_at->format('d M Y') }}.
+                {{ auth()->user()->isOnTrial() ? 'Free trial' : 'Membership' }} active until {{ auth()->user()->membershipAccessExpiresAt()?->format('d M Y') }}.
                 <a href="{{ route('membership.show') }}" class="font-semibold underline">Manage membership</a>
             </div>
         @endif

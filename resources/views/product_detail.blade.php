@@ -33,6 +33,8 @@
 
             <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 mb-6">{{ $product->name }}</h1>
 
+            <x-product-availability :product="$product" class="mb-5" />
+
             {{-- Price & Discount --}}
             @if($canViewDetails)
             <div class="flex items-center gap-4 mb-8">
@@ -51,61 +53,45 @@
 
             {{-- Add to Cart Form --}}
             <div class="bg-gray-50/50 p-8 rounded-3xl border border-gray-100/80">
-                @if($product->variants->isNotEmpty())
-                    @if($canViewDetails)
-                    <form action="{{ route('cart.add') }}" method="POST" class="space-y-6">
-                        @csrf
-
-                        {{-- Variant select --}}
-                        @if($product->variants->count() > 1)
-                        <div>
-                            <label for="variant_id" class="block text-sm font-semibold text-gray-900 mb-2">Variant</label>
-                            <select name="variant_id" id="variant_id"
-                                class="w-full bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-base focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition shadow-sm appearance-none cursor-pointer">
-                                @foreach($product->variants as $variant)
-                                    @if($variant->available_stock > 0)
-                                    <option value="{{ $variant->id }}">
-                                        {{ $variant->name ?? 'Default' }}
-                                        — {{ number_format($variant->effective_price, 2) }} MMK
-                                        ({{ $variant->available_stock }} in stock)
-                                    </option>
-                                    @endif
-                                @endforeach
-                            </select>
-                        </div>
-                        @else
-                            <input type="hidden" name="variant_id" value="{{ $product->variants->first()->id }}">
-                            @php $defaultVariant = $product->variants->first(); @endphp
-                            <p class="text-sm text-gray-500 mb-4">
-                                Status:
-                                @if($defaultVariant->available_stock > 0)
-                                    <span class="text-green-600 font-semibold">{{ $defaultVariant->available_stock }} available in stock</span>
-                                @else
-                                    <span class="text-red-500 font-semibold">Out of stock</span>
-                                @endif
-                            </p>
-                        @endif
-
-                        <div>
-                            <label for="quantity" class="block text-sm font-semibold text-gray-900 mb-2">Quantity</label>
-                            <input type="number" name="quantity" id="quantity" value="1" min="1"
-                                class="w-32 bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-base focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition shadow-sm">
-                        </div>
-
-                        @php
-                            $totalStock = $product->variants->sum('available_stock');
-                        @endphp
-                        <button type="submit"
-                            @if($totalStock === 0) disabled @endif
-                            class="w-full bg-blue-600 text-white font-semibold py-4 rounded-xl hover:bg-blue-700 transition shadow-sm mt-4 text-lg disabled:opacity-50 disabled:cursor-not-allowed">
-                            @if($totalStock === 0) Out of Stock @else Add to Cart @endif
-                        </button>
-                    </form>
+                @if($canViewDetails)
+                    @php
+                        $orderableVariants = $product->variants->filter(fn ($variant) => $product->canOrderVariant($variant));
+                    @endphp
+                    @if($orderableVariants->isNotEmpty())
+                        <form action="{{ route('cart.add') }}" method="POST" class="space-y-6">
+                            @csrf
+                            @if($orderableVariants->count() > 1)
+                                <div>
+                                    <label for="variant_id" class="mb-2 block text-sm font-semibold text-gray-900">Variant</label>
+                                    <select name="variant_id" id="variant_id" class="w-full rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-base">
+                                        @foreach($orderableVariants as $variant)
+                                            <option value="{{ $variant->id }}">{{ $variant->name ?? 'Default' }} - {{ number_format($variant->effective_price, 2) }} MMK ({{ $product->isAdvanceOrder() ? \App\Models\Product::AVAILABILITY_STATUSES[$product->availabilityFor($variant)] : $variant->available_stock.' in stock' }})</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @else
+                                <input type="hidden" name="variant_id" value="{{ $orderableVariants->first()->id }}">
+                                @unless($product->isAdvanceOrder())
+                                    <p class="text-sm text-green-700">{{ $orderableVariants->first()->available_stock }} available in stock</p>
+                                @endunless
+                            @endif
+                            @if($product->isAdvanceOrder())
+                                <p class="text-sm leading-relaxed text-blue-800">This is an advance order. Delivery follows the displayed estimate and admin shipment updates; it does not use currently available stock.</p>
+                            @endif
+                            <div>
+                                <label for="quantity" class="mb-2 block text-sm font-semibold text-gray-900">Quantity</label>
+                                <input type="number" name="quantity" id="quantity" value="1" min="1" max="10000" class="w-32 rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-base">
+                                @error('quantity')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                            </div>
+                            <button type="submit" class="w-full rounded-xl bg-blue-600 px-4 py-4 text-lg font-semibold text-white transition hover:bg-blue-700">
+                                {{ $product->isAdvanceOrder() ? ($product->availability_status === 'special_order' ? 'Place Special Order' : 'Place Preorder') : 'Add to Cart' }}
+                            </button>
+                        </form>
                     @else
-                        <x-membership-prompt />
+                        <p class="text-center font-medium text-gray-600">{{ \App\Models\Product::AVAILABILITY_STATUSES[$product->availabilityFor()] }} - ordering is currently unavailable.</p>
                     @endif
                 @else
-                    <p class="text-gray-500 italic text-center py-4">No variants available for this product.</p>
+                    <x-membership-prompt />
                 @endif
             </div>
         </div>

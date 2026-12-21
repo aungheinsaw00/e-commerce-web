@@ -71,6 +71,21 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function shipment()
+    {
+        return $this->hasOne(Shipment::class);
+    }
+
+    public function hasPreorders(): bool
+    {
+        return $this->orderItems->contains('is_preorder', true);
+    }
+
+    public function awaitingPreorderStock(): bool
+    {
+        return $this->orderItems->contains(fn ($item) => $item->is_preorder && ! $item->preorder_allocated_at);
+    }
+
     public function payments()
     {
         return $this->hasMany(Payment::class);

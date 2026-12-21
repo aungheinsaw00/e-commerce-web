@@ -1,7 +1,7 @@
 <x-guest-layout>
     <h2 class="text-xl font-bold text-gray-900 dark:text-gray-100 text-center mb-6">Create an Account</h2>
 
-    <p class="mb-6 text-center text-sm text-blue-800">Membership is 5,000 MMK for six months. After registering, submit your payment proof for admin verification.</p>
+    <p class="mb-6 text-center text-sm text-blue-800">Start with 30 days of free membership after you verify your email. One trial per customer, with the same member photos, MMK prices and shopping access. Afterwards, six months costs 5,000 MMK with admin payment verification.</p>
 
     <form method="POST" action="{{ route('register') }}">
         @csrf

@@ -6,6 +6,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -26,6 +27,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'is_active' => 'boolean',
             'membership_expires_at' => 'datetime',
+            'trial_eligible' => 'boolean',
+            'trial_started_at' => 'datetime',
+            'trial_expires_at' => 'datetime',
         ];
     }
 
@@ -36,7 +40,26 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function hasActiveMembership(): bool
     {
-        return $this->is_active && $this->membership_expires_at?->isFuture() === true;
+        return $this->is_active && $this->membershipAccessExpiresAt()?->isFuture() === true;
+    }
+
+    public function membershipAccessExpiresAt(): ?Carbon
+    {
+        $paid = $this->membership_expires_at;
+        $trial = $this->hasVerifiedEmail() && ! $this->isAdmin() && $this->trial_started_at
+            ? $this->trial_expires_at : null;
+        if ($paid && $trial) {
+            return $paid->gte($trial) ? $paid->copy() : $trial->copy();
+        }
+
+        return $paid?->copy() ?? $trial?->copy();
+    }
+
+    public function isOnTrial(): bool
+    {
+        return $this->is_active && ! $this->isAdmin() && $this->hasVerifiedEmail()
+            && $this->trial_started_at && $this->trial_expires_at?->isFuture() === true
+            && (! $this->membership_expires_at || $this->trial_expires_at->gt($this->membership_expires_at));
     }
 
     public function canViewCatalogDetails(): bool

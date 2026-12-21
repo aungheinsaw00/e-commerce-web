@@ -80,9 +80,8 @@ class MembershipService
             }
             abort_unless($member->is_active && ! $member->isAdmin(), 403, 'Reactivate this account before approving its membership.');
 
-            $startsAt = $member->membership_expires_at?->isFuture()
-                ? $member->membership_expires_at->copy()
-                : now();
+            $accessExpiry = $member->membershipAccessExpiresAt();
+            $startsAt = $accessExpiry?->isFuture() ? $accessExpiry->copy() : now();
             $expiresAt = $startsAt->copy()->addMonthsNoOverflow($payment->duration_months);
 
             $member->forceFill(['membership_expires_at' => $expiresAt])->save();

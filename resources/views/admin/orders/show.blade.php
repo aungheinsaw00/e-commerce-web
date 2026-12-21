@@ -10,6 +10,8 @@
     paymentStatus: '{{ $order->latestPayment->status ?? 'none' }}'
 })">
 
+    @include('admin.orders.partials.fulfillment')
+
     <!-- WarningBox Component (Alpine) -->
     <template x-teleport="body">
         <div x-show="warning.show" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm" style="display: none;" x-transition>

@@ -7,12 +7,16 @@ use App\Events\OrderStatusUpdated;
 use App\Exceptions\InvalidOrderTransitionException;
 use App\Models\Cart;
 use App\Models\ExchangeRate;
+use App\Models\Inventory;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
+use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
@@ -79,6 +83,11 @@ class OrderService
             // One locked rate makes the totals and snapshot consistent with concurrent admin changes.
             $rate = ExchangeRate::where('currency_pair', ExchangeRate::PAIR)
                 ->lockForUpdate()->firstOrFail()->rate;
+            $variantIds = $lockedCart->items()->pluck('variant_id')->all();
+            $productIds = ProductVariant::whereIn('id', $variantIds)->pluck('product_id')->all();
+            Product::withTrashed()->whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get();
+            ProductVariant::whereIn('id', $variantIds)->orderBy('id')->lockForUpdate()->get();
+            Inventory::whereIn('variant_id', $variantIds)->orderBy('variant_id')->lockForUpdate()->get();
             $summary = $this->cartService->getCartSummary($lockedCart, $rate);
 
             if (empty($summary['items'])) {
@@ -93,7 +102,10 @@ class OrderService
                 if ($item['quantity'] < 1 || $item['quantity'] > 10000) {
                     throw new \RuntimeException('Order quantities must be between 1 and 10,000.');
                 }
-                if (! $this->inventoryService->checkAvailability($item['variant']->id, $item['quantity'])) {
+                if (! $item['can_order']) {
+                    throw new \RuntimeException('A cart item cannot currently be ordered. Review its availability.');
+                }
+                if (! $item['is_preorder'] && ! $this->inventoryService->checkAvailability($item['variant']->id, $item['quantity'])) {
                     throw new \RuntimeException("Insufficient stock for {$item['product']->name} ({$item['variant']->sku})");
                 }
             }
@@ -129,14 +141,17 @@ class OrderService
                     'discount_amount' => $item['discount_amount'] / max($item['quantity'], 1),
                     'final_price' => ($item['final_line_total']) / max($item['quantity'], 1),
                     'quantity' => $item['quantity'],
+                    'is_preorder' => $item['is_preorder'],
+                    'availability_snapshot' => $item['availability_status'],
+                    'delivery_min_days_snapshot' => $item['delivery_min_days'],
+                    'delivery_max_days_snapshot' => $item['delivery_max_days'],
+                    'expected_arrival_date_snapshot' => $item['expected_arrival_date'],
                 ]);
 
                 // Reserve stock (uses lockForUpdate internally)
-                $this->inventoryService->reserveStock(
-                    $item['variant']->id,
-                    $item['quantity'],
-                    $order->id
-                );
+                if (! $item['is_preorder']) {
+                    $this->inventoryService->reserveStock($item['variant']->id, $item['quantity'], $order->id);
+                }
             }
 
             $this->cartService->clearCart($lockedCart);
@@ -159,32 +174,42 @@ class OrderService
         if (! $order->isCancellable()) {
             throw new \RuntimeException('Order cannot be cancelled in its current state.');
         }
+        $this->updateStatus($order, Order::STATUS_CANCELLED, 'Order cancelled.');
+    }
 
-        // Capture before transaction so event dispatch has correct original status
-        $fromStatus = $order->status;
-
-        DB::transaction(function () use ($order, $fromStatus) {
-            foreach ($order->orderItems as $item) {
-                if ($item->variant_id) {
-                    $this->inventoryService->releaseStock(
-                        $item->variant_id,
-                        $item->quantity,
-                        $order->id
-                    );
-                }
+    private function releaseCancelledStock(Order $order): void
+    {
+        foreach ($order->orderItems()->orderBy('variant_id')->get() as $item) {
+            if (! $item->variant_id) {
+                continue;
             }
+            if ($item->stock_deducted_at && ! $item->stock_returned_at) {
+                $this->inventoryService->returnStock($item->variant_id, $item->quantity, $order->id);
+                $item->update(['stock_returned_at' => now()]);
+            } elseif (! $item->is_preorder && in_array($order->status, [Order::STATUS_PENDING, Order::STATUS_PENDING_PAYMENT], true)) {
+                $this->inventoryService->releaseStock($item->variant_id, $item->quantity, $order->id);
+            }
+        }
+    }
 
-            $order->update(['status' => Order::STATUS_CANCELLED]);
-
-            OrderStatusHistory::create([
-                'order_id' => $order->id,
-                'from_status' => $fromStatus,
-                'to_status' => Order::STATUS_CANCELLED,
-                'note' => 'Order cancelled.',
-            ]);
+    public function allocatePreorders(Order $order, User $admin): void
+    {
+        abort_unless($admin->isAdmin() && $admin->is_active, 403);
+        DB::transaction(function () use ($order) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+            if (! in_array($locked->status, [Order::STATUS_PAID, Order::STATUS_PROCESSING], true)) {
+                throw ValidationException::withMessages(['preorder' => 'Only paid orders awaiting shipment can receive preorder stock.']);
+            }
+            $items = $locked->orderItems()->where('is_preorder', true)->whereNull('preorder_allocated_at')->orderBy('variant_id')->lockForUpdate()->get();
+            foreach ($items as $item) {
+                if (! $item->variant_id || ! $this->inventoryService->checkAvailability($item->variant_id, $item->quantity)) {
+                    throw ValidationException::withMessages(['preorder' => 'Receive enough available stock for every preorder item before allocation.']);
+                }
+                $this->inventoryService->reserveStock($item->variant_id, $item->quantity, $locked->id);
+                $this->inventoryService->deductStock($item->variant_id, $item->quantity, $locked->id);
+                $item->update(['preorder_allocated_at' => now(), 'stock_deducted_at' => now()]);
+            }
         });
-
-        event(new OrderStatusUpdated($order->fresh(), $fromStatus, Order::STATUS_CANCELLED));
     }
 
     // ----------------------------------------------------------------
@@ -202,6 +227,7 @@ class OrderService
             $payment = $payment ?? $paymentService->initiatePayment($order);
             $paymentService->verifyPayment($payment);
         }
+        $order->refresh();
     }
 
     // ----------------------------------------------------------------
@@ -218,15 +244,7 @@ class OrderService
                 return; // Already processed
             }
 
-            foreach ($fresh->orderItems as $item) {
-                if ($item->variant_id) {
-                    $this->inventoryService->deductStock(
-                        $item->variant_id,
-                        $item->quantity,
-                        $fresh->id
-                    );
-                }
-            }
+            $this->deductPaidStock($fresh);
 
             $fromStatus = $fresh->status;
             $fresh->update(['status' => Order::STATUS_PAID]);
@@ -243,6 +261,21 @@ class OrderService
         });
 
         event(new OrderStatusUpdated($order->fresh(), Order::STATUS_PENDING_PAYMENT, Order::STATUS_PAID));
+    }
+
+    private function deductPaidStock(Order $order): void
+    {
+        foreach ($order->orderItems()->orderBy('variant_id')->get() as $item) {
+            if (! $item->variant_id || $item->is_preorder || $item->stock_deducted_at) {
+                continue;
+            }
+            $inventory = Inventory::where('variant_id', $item->variant_id)->lockForUpdate()->firstOrFail();
+            if ($item->quantity < 1 || $inventory->stock_quantity < $item->quantity) {
+                throw ValidationException::withMessages(['inventory' => 'The order cannot be confirmed without enough physical stock.']);
+            }
+            $this->inventoryService->deductStock($item->variant_id, $item->quantity, $order->id);
+            $item->update(['stock_deducted_at' => now()]);
+        }
     }
 
     // ----------------------------------------------------------------
@@ -268,7 +301,16 @@ class OrderService
 
             // Use the locked fresh status as the authoritative fromStatus
             $fromStatus = $fresh->status;
+            if ($newStatus === Order::STATUS_PAID) {
+                $this->deductPaidStock($fresh);
+            }
+            if ($newStatus === Order::STATUS_CANCELLED) {
+                $this->releaseCancelledStock($fresh);
+            }
             $fresh->update(['status' => $newStatus]);
+            if ($newStatus === Order::STATUS_COMPLETED) {
+                $fresh->shipment()->whereNull('delivered_at')->update(['delivered_at' => now()]);
+            }
 
             OrderStatusHistory::create([
                 'order_id' => $fresh->id,
@@ -293,6 +335,10 @@ class OrderService
      */
     private function validateTransition(Order $order, string $newStatus): void
     {
+        if (in_array($newStatus, [Order::STATUS_SHIPPED, Order::STATUS_COMPLETED], true)
+            && $order->orderItems()->where('is_preorder', true)->whereNull('preorder_allocated_at')->exists()) {
+            throw new InvalidOrderTransitionException($order->status, $newStatus);
+        }
         $allowed = self::TRANSITIONS[$order->status] ?? null;
 
         if ($allowed === null) {

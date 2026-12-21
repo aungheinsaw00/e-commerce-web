@@ -30,6 +30,8 @@
         </span>
     </div>
 
+    <x-order-fulfillment :order="$order" class="mb-6" />
+
     @if($needsPayment)
     <div class="bg-amber-50 border border-amber-200 rounded-xl p-5 mb-6">
         <p class="font-semibold text-amber-900 mb-1">Action required</p>

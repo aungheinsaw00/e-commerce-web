@@ -5,6 +5,7 @@
 @foreach($products as $product)
     <div>
         <a href="{{ route('products.show', $product) }}">{{ $product->name }}</a>
+        <x-product-availability :product="$product" />
         @if(auth()->user()?->canViewCatalogDetails())<span>{{ number_format($product->effective_price, 2) }} MMK</span>@endif
         <span>{{ $product->category->name }}</span>
     </div>

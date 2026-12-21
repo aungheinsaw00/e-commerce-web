@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Inventory;
 use App\Models\InventoryMovement;
-use App\Models\ProductVariant;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +12,9 @@ class InventoryService
     public function checkAvailability(int $variantId, int $quantity): bool
     {
         $inventory = Inventory::where('variant_id', $variantId)->first();
-        if (!$inventory) return false;
+        if (! $inventory) {
+            return false;
+        }
 
         return $inventory->available_quantity >= $quantity;
     }
@@ -90,6 +91,19 @@ class InventoryService
                 'quantity' => abs($quantity),
                 'reference_type' => 'admin_adjustment',
                 'note' => $note,
+            ]);
+        });
+    }
+
+    public function returnStock(int $variantId, int $quantity, int $orderId): InventoryMovement
+    {
+        return DB::transaction(function () use ($variantId, $quantity, $orderId) {
+            $inventory = Inventory::where('variant_id', $variantId)->lockForUpdate()->firstOrFail();
+            $inventory->increment('stock_quantity', $quantity);
+
+            return InventoryMovement::create([
+                'variant_id' => $variantId, 'type' => InventoryMovement::TYPE_IN, 'quantity' => $quantity,
+                'reference_type' => 'order', 'reference_id' => $orderId, 'note' => 'Cancelled before shipment.',
             ]);
         });
     }

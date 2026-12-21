@@ -15,6 +15,25 @@ class Product extends Model
     protected $fillable = [
         'name', 'slug', 'description', 'category_id', 'brand_id', 'made_in', 'compatibility',
         'base_price', 'images', 'is_active', 'import_metadata',
+        'availability_status', 'delivery_min_days', 'delivery_max_days', 'expected_arrival_date',
+    ];
+
+    public const AVAILABILITY_IN_STOCK = 'in_stock';
+
+    public const AVAILABILITY_PREORDER = 'preorder';
+
+    public const AVAILABILITY_SPECIAL_ORDER = 'special_order';
+
+    public const AVAILABILITY_COMING_SOON = 'coming_soon';
+
+    public const AVAILABILITY_OUT_OF_STOCK = 'out_of_stock';
+
+    public const AVAILABILITY_STATUSES = [
+        self::AVAILABILITY_IN_STOCK => 'In Stock',
+        self::AVAILABILITY_PREORDER => 'Preorder',
+        self::AVAILABILITY_SPECIAL_ORDER => 'Special Order',
+        self::AVAILABILITY_COMING_SOON => 'Coming Soon',
+        self::AVAILABILITY_OUT_OF_STOCK => 'Out of Stock',
     ];
 
     protected $hidden = ['base_price', 'images', 'import_metadata'];
@@ -27,6 +46,9 @@ class Product extends Model
             'import_metadata' => 'array',
             'compatibility' => 'array',
             'is_active' => 'boolean',
+            'delivery_min_days' => 'integer',
+            'delivery_max_days' => 'integer',
+            'expected_arrival_date' => 'date',
         ];
     }
 
@@ -62,6 +84,52 @@ class Product extends Model
     public function defaultVariant()
     {
         return $this->hasOne(ProductVariant::class)->oldestOfMany();
+    }
+
+    public function availabilityFor(?ProductVariant $variant = null): string
+    {
+        if ($this->availability_status !== null && $this->availability_status !== self::AVAILABILITY_IN_STOCK) {
+            return array_key_exists($this->availability_status, self::AVAILABILITY_STATUSES)
+                ? $this->availability_status : self::AVAILABILITY_OUT_OF_STOCK;
+        }
+        if ($variant) {
+            return $variant->is_active && $variant->available_stock > 0 ? self::AVAILABILITY_IN_STOCK : self::AVAILABILITY_OUT_OF_STOCK;
+        }
+        $variants = $this->relationLoaded('variants') ? $this->variants : $this->variants()->with('inventory')->get();
+
+        return $variants->contains(fn ($item) => $item->is_active && $item->available_stock > 0)
+            ? self::AVAILABILITY_IN_STOCK : self::AVAILABILITY_OUT_OF_STOCK;
+    }
+
+    public function isAdvanceOrder(): bool
+    {
+        return in_array($this->availability_status, [self::AVAILABILITY_PREORDER, self::AVAILABILITY_SPECIAL_ORDER], true);
+    }
+
+    public function canOrderVariant(ProductVariant $variant, int $quantity = 1): bool
+    {
+        if (! $this->is_active || $this->trashed() || ! $variant->is_active
+            || (int) $variant->product_id !== (int) $this->id || $quantity < 1 || $quantity > 10000) {
+            return false;
+        }
+
+        return $this->isAdvanceOrder()
+            || ($this->availabilityFor($variant) === self::AVAILABILITY_IN_STOCK && $variant->available_stock >= $quantity);
+    }
+
+    public function etaLabel(): ?string
+    {
+        if ($this->expected_arrival_date) {
+            return $this->expected_arrival_date->lt(today())
+                ? 'Arrival estimate awaiting update'
+                : 'Expected arrival: '.$this->expected_arrival_date->format('d M Y');
+        }
+        if ($this->delivery_min_days && $this->delivery_max_days) {
+            return 'Estimated delivery: '.$this->delivery_min_days
+                .($this->delivery_min_days === $this->delivery_max_days ? '' : '-'.$this->delivery_max_days).' days';
+        }
+
+        return null;
     }
 
     public function getEffectivePriceAttribute(): float

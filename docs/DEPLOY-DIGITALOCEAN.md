@@ -2,6 +2,8 @@
 
 These instructions prepare a release for review. **Do not run the production rollout until the owner approves the development branch `feature/333-membership-pricing`.** No production deployment is performed by these changes.
 
+The trials/preorder/announcement release also requires working email verification and the hourly membership expiry command via the existing scheduler. Review [the feature upgrade guide](TRIALS-PREORDERS-ANNOUNCEMENTS.md) before rollout.
+
 ## Runtime and services
 
 Use Ubuntu 24.04 LTS with Nginx, PHP 8.3 FPM and CLI, MySQL 8, Redis, Supervisor, Composer 2, and Node 22.12+ for the asset build. The app requires PHP extensions `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`, `pcre`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`, and Redis (`phpredis`). Use SQLite/PDO SQLite and GD for the isolated automated tests.

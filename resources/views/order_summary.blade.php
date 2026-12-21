@@ -27,6 +27,8 @@
                         {{ $item['product']->name }}
                     </a>
                     <p class="text-xs text-gray-400 mt-0.5">{{ $item['variant']->name ?? 'Default' }}</p>
+                    <x-product-availability :product="$item['product']" :variant="$item['variant']" class="mt-2" />
+                    @unless($item['can_order'])<p class="mt-2 text-xs font-semibold text-red-700">Unavailable in the requested quantity. Update or remove this item before checkout.</p>@endunless
                     <p class="text-sm text-gray-700 mt-1">MMK {{ number_format($item['unit_price'], 2) }} each</p>
                     @if($item['discount_info'])
                         <span class="text-xs text-red-500 font-medium">
@@ -44,7 +46,7 @@
                         @method('PATCH')
                         <input type="hidden" name="variant_id" value="{{ $item['variant']->id }}">
                         <input type="number" name="quantity" value="{{ $item['quantity'] }}" min="1"
-                            max="{{ $item['available_stock'] }}"
+                            max="{{ $item['is_preorder'] ? 10000 : max(1, $item['available_stock']) }}"
                             class="w-16 border border-gray-200 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-gray-400"
                             onchange="this.form.submit()">
                     </form>
@@ -82,10 +84,12 @@
                     </div>
                 </div>
 
-                <a href="{{ route('orders.create') }}"
-                   class="block mt-6 w-full text-center bg-gray-900 text-white font-semibold py-3 rounded-xl hover:bg-blue-700 transition">
-                    Proceed to Checkout
-                </a>
+                @if($can_checkout ?? false)
+                    <a href="{{ route('orders.create') }}" class="mt-6 block w-full rounded-xl bg-blue-600 py-3 text-center font-semibold text-white transition hover:bg-blue-700">Proceed to Checkout</a>
+                    @if($has_preorders ?? false)<p class="mt-3 text-xs leading-relaxed text-blue-800">Your cart includes advance-order items. Their delivery estimates and shipment progress will be tracked in your member dashboard.</p>@endif
+                @else
+                    <p class="mt-6 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Resolve unavailable cart items before checking out.</p>
+                @endif
                 <a href="{{ route('products.index') }}"
                    class="block mt-3 w-full text-center border border-gray-200 text-gray-700 text-sm py-2 rounded-xl hover:bg-gray-50 transition">
                     Continue Shopping

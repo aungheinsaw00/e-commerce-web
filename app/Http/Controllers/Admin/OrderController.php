@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\InvalidOrderTransitionException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Exceptions\InvalidOrderTransitionException;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use Illuminate\Http\Request;
@@ -35,14 +35,14 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load('user', 'orderItems', 'payments', 'paymentMethod', 'latestPayment');
+        $order->load('user', 'orderItems', 'payments', 'paymentMethod', 'latestPayment', 'shipment');
 
         return view('admin.orders.show', compact('order'));
     }
 
     public function downloadProof(Payment $payment): StreamedResponse
     {
-        if (!$payment->proof_path || !Storage::disk('private')->exists($payment->proof_path)) {
+        if (! $payment->proof_path || ! Storage::disk('private')->exists($payment->proof_path)) {
             abort(404);
         }
 
@@ -55,24 +55,34 @@ class OrderController extends Controller
             if (request()->expectsJson()) {
                 return response()->json(['error' => 'Only orders awaiting payment can be marked as paid.'], 400);
             }
+
             return redirect()->back()
                 ->with('error', 'Only orders awaiting payment can be marked as paid.');
         }
 
         $this->orderService->processPayment($order, $this->paymentService);
+        if ($order->status !== Order::STATUS_PAID) {
+            return request()->expectsJson()
+                ? response()->json(['error' => 'This order is no longer awaiting payment. Refresh its status.'], 400)
+                : back()->with('error', 'This order is no longer awaiting payment.');
+        }
 
         if (request()->expectsJson()) {
             return response()->json([
                 'success' => 'Order marked as paid.',
-                'status' => $order->status
+                'status' => $order->status,
             ]);
         }
+
         return redirect()->back()->with('success', 'Order marked as paid.');
     }
 
     public function verifyPayment(Payment $payment)
     {
         $this->paymentService->verifyPayment($payment);
+        if ($payment->fresh()->status !== Payment::STATUS_VERIFIED) {
+            return back()->with('error', 'This order is no longer awaiting payment.');
+        }
 
         return redirect()->back()->with('success', 'Payment verified. Order marked as paid.');
     }
@@ -100,8 +110,8 @@ class OrderController extends Controller
         ];
 
         $request->validate([
-            'status' => ['required', 'string', 'in:' . implode(',', $allowedStatuses)],
-            'note'   => ['nullable', 'string', 'max:500'],
+            'status' => ['required', 'string', 'in:'.implode(',', $allowedStatuses)],
+            'note' => ['nullable', 'string', 'max:500'],
         ]);
 
         try {
@@ -114,15 +124,17 @@ class OrderController extends Controller
             if ($request->expectsJson()) {
                 return response()->json(['error' => $e->getMessage()], 400);
             }
+
             return redirect()->back()->with('error', $e->getMessage());
         }
 
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => 'Order status updated.',
-                'status' => $order->status
+                'status' => $order->status,
             ]);
         }
+
         return redirect()->back()->with('success', 'Order status updated.');
     }
 }

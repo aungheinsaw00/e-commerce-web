@@ -12,6 +12,8 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
@@ -63,7 +65,7 @@ class ProductController extends Controller
             'initial_stock' => 'required|integer|min:0',
         ]);
 
-        $data = $request->only('name', 'description', 'base_price', 'category_id');
+        $data = array_merge($request->only('name', 'description', 'base_price', 'category_id'), $this->validatedAvailability($request));
         if ($request->hasFile('image')) {
             $path = $request->file('image')->store('products', 'private');
             $data['images'] = [$path];
@@ -111,7 +113,7 @@ class ProductController extends Controller
             'confirm_import_price' => 'sometimes|boolean',
             'confirm_import_stock' => 'sometimes|boolean',
         ]);
-        $data = $request->only('name', 'description', 'base_price', 'category_id', 'is_active');
+        $data = array_merge($request->only('name', 'description', 'base_price', 'category_id', 'is_active'), $this->validatedAvailability($request, $product));
         $metadata = $product->import_metadata ?? [];
         if (($metadata['source'] ?? null) === 'facebook_333') {
             $priceChanged = (float) $request->input('base_price') !== (float) $product->base_price;
@@ -161,6 +163,38 @@ class ProductController extends Controller
         StoreCache::forgetProducts();
 
         return redirect()->route('admin.products.index')->with('success', 'Product updated.');
+    }
+
+    private function validatedAvailability(Request $request, ?Product $product = null): array
+    {
+        $fields = ['availability_status', 'delivery_min_days', 'delivery_max_days', 'expected_arrival_date'];
+        $data = $request->only($fields);
+        if (! $data) {
+            return [];
+        }
+        $dateRules = ['nullable', 'date_format:Y-m-d'];
+        if (! empty($data['expected_arrival_date']) && $data['expected_arrival_date'] !== $product?->expected_arrival_date?->format('Y-m-d')) {
+            $dateRules[] = 'after_or_equal:today';
+        }
+        $validator = Validator::make($data, [
+            'availability_status' => ['nullable', Rule::in(array_keys(Product::AVAILABILITY_STATUSES))],
+            'delivery_min_days' => ['nullable', 'integer', 'between:1,3650'],
+            'delivery_max_days' => ['nullable', 'integer', 'between:1,3650'],
+            'expected_arrival_date' => $dateRules,
+        ]);
+        $validator->after(function ($validator) use ($data, $product) {
+            $min = array_key_exists('delivery_min_days', $data) ? $data['delivery_min_days'] : $product?->delivery_min_days;
+            $max = array_key_exists('delivery_max_days', $data) ? $data['delivery_max_days'] : $product?->delivery_max_days;
+            if ($min !== null && $max === null) {
+                $validator->errors()->add('delivery_max_days', 'Enter both minimum and maximum delivery days.');
+            } elseif ($max !== null && $min === null) {
+                $validator->errors()->add('delivery_min_days', 'Enter both minimum and maximum delivery days.');
+            } elseif (is_numeric($min) && is_numeric($max) && $max < $min) {
+                $validator->errors()->add('delivery_max_days', 'Maximum delivery days must be at least the minimum.');
+            }
+        });
+
+        return $validator->validate();
     }
 
     private function hasPrivateProductPhoto(Product $product): bool

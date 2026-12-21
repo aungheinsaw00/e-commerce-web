@@ -132,6 +132,13 @@ class CartService
                 'final_line_total' => $finalLineTotal,
                 'available_stock' => $variant->is_active && $product->is_active && ! $product->trashed() ? $variant->available_stock : 0,
                 'catalog_available' => $variant->is_active && $product->is_active && ! $product->trashed(),
+                'can_order' => $product->canOrderVariant($variant, $cartItem->quantity),
+                'is_preorder' => $product->isAdvanceOrder(),
+                'availability_status' => $product->availabilityFor($variant),
+                'delivery_min_days' => $product->delivery_min_days,
+                'delivery_max_days' => $product->delivery_max_days,
+                'expected_arrival_date' => $product->expected_arrival_date?->format('Y-m-d'),
+                'eta_label' => $product->etaLabel(),
             ];
 
             $subtotal += $lineTotal;
@@ -139,6 +146,8 @@ class CartService
         }
 
         return [
+            'can_checkout' => count($items) > 0 && collect($items)->every(fn ($item) => $item['can_order']),
+            'has_preorders' => collect($items)->contains(fn ($item) => $item['is_preorder']),
             'currency' => 'MMK',
             'exchange_rate' => $exchangeRate,
             'items' => $items,

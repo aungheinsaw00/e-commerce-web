@@ -65,6 +65,10 @@
                     </div>
                 </div>
 
+                @if($order->hasPreorders() || $order->shipment)
+                    <x-order-fulfillment :order="$order" class="mt-3" />
+                @endif
+
                 @if($order->orderItems->isNotEmpty())
                 <div class="border-t border-gray-50 pt-3 mt-3">
                     <div class="space-y-1">

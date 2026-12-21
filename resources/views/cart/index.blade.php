@@ -28,6 +28,7 @@
                                 @if(isset($item['variant']) && $item['variant']->name)
                                     <p class="text-sm text-gray-500 mt-1">Variant: {{ $item['variant']->name }}</p>
                                 @endif
+                                <x-product-availability :product="$item['product']" :variant="$item['variant']" class="mt-2" />
                                 <p class="text-gray-500 text-sm mt-1">Qty: <span class="font-medium text-gray-900">{{ $item['quantity'] }}</span></p>
                             </div>
                             
@@ -77,12 +78,7 @@
                         <span class="text-2xl font-bold text-gray-900">MMK {{ number_format($total, 2) }}</span>
                     </div>
                     
-                    <form action="{{ route('checkout.process') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="w-full bg-blue-600 text-white py-4 rounded-xl font-semibold hover:bg-blue-700 transition-colors shadow-sm text-center">
-                            Proceed to Checkout
-                        </button>
-                    </form>
+                    @if($can_checkout ?? false)<a href="{{ route('orders.create') }}" class="block w-full rounded-xl bg-blue-600 py-4 text-center font-semibold text-white hover:bg-blue-700">Proceed to Checkout</a>@else<p class="text-sm text-amber-800">Resolve unavailable items before checkout.</p>@endif
                     <div class="mt-4 text-center">
                         <a href="{{ route('products.index') }}" class="text-sm text-gray-500 hover:text-gray-900 transition">Continue Shopping</a>
                     </div>

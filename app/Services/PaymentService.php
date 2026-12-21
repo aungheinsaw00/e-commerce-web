@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PaymentService
 {
@@ -56,32 +57,31 @@ class PaymentService
      */
     public function verifyPayment(Payment $payment): void
     {
-        // Reload order with lock to check idempotency
-        $order = Order::lockForUpdate()->findOrFail($payment->order_id);
-
-        // Idempotency: skip if already processed
-        if ($order->status !== Order::STATUS_PENDING_PAYMENT) {
-            return;
-        }
-
-        DB::transaction(function () use ($payment, $order) {
-            $payment->update([
-                'status' => Payment::STATUS_VERIFIED,
-                'paid_at' => now(),
-            ]);
-
-            $this->orderService->markAsPaid($order, $payment);
+        DB::transaction(function () use ($payment) {
+            // Verification and cancellation serialize on the same order lock.
+            $order = Order::lockForUpdate()->findOrFail($payment->order_id);
+            $freshPayment = Payment::lockForUpdate()->findOrFail($payment->id);
+            if ($order->status !== Order::STATUS_PENDING_PAYMENT) {
+                return;
+            }
+            $freshPayment->update(['status' => Payment::STATUS_VERIFIED, 'paid_at' => now()]);
+            $this->orderService->markAsPaid($order, $freshPayment);
         });
     }
 
     public function rejectPayment(Payment $payment): void
     {
         DB::transaction(function () use ($payment) {
-            $payment->update([
-                'status' => Payment::STATUS_FAILED,
-            ]);
-
-            $this->orderService->cancelOrder($payment->order);
+            $order = Order::lockForUpdate()->findOrFail($payment->order_id);
+            $freshPayment = Payment::lockForUpdate()->findOrFail($payment->id);
+            if ($order->status === Order::STATUS_CANCELLED && $freshPayment->status === Payment::STATUS_FAILED) {
+                return;
+            }
+            if ($order->status !== Order::STATUS_PENDING_PAYMENT) {
+                throw ValidationException::withMessages(['payment' => 'Only orders awaiting payment can have their payment rejected.']);
+            }
+            $freshPayment->update(['status' => Payment::STATUS_FAILED]);
+            $this->orderService->cancelOrder($order);
         });
     }
 }

@@ -11,12 +11,14 @@
                     <a href="{{ route('admin.dashboard') }}" class="text-blue-700 hover:underline">Dashboard</a>
                     <a href="{{ route('admin.products.index') }}" class="text-blue-700 hover:underline">Products</a>
                     <a href="{{ route('admin.orders.index') }}" class="text-blue-700 hover:underline">Orders</a>
+                    <a href="{{ route('admin.announcements.index') }}" class="text-blue-700 hover:underline">Announcements</a>
                     <a href="{{ route('admin.memberships.index') }}" class="text-blue-700 hover:underline">Memberships</a>
                     <a href="{{ route('admin.exchange-rates.edit') }}" class="text-blue-700 hover:underline">Exchange Rate</a>
                 @else
                     <a href="{{ route('home') }}" class="text-gray-600 hover:text-blue-700">Home</a>
                     <a href="{{ route('products.index') }}" class="text-gray-600 hover:text-blue-700">Products</a>
                     @auth
+                        <a href="{{ route('dashboard') }}" class="text-gray-600 hover:text-blue-700">Dashboard</a>
                         <a href="{{ route('membership.show') }}" class="text-blue-700 hover:underline">Membership</a>
                         @if($catalogAccess)
                             <a href="{{ route('cart.index') }}" class="text-gray-600 hover:text-blue-700">Cart</a>
@@ -57,12 +59,14 @@
             <x-responsive-nav-link :href="route('admin.inventory.index')">Inventory</x-responsive-nav-link>
             <x-responsive-nav-link :href="route('admin.orders.index')">Orders &amp; Payments</x-responsive-nav-link>
             <x-responsive-nav-link :href="route('admin.categories.index')">Categories</x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('admin.announcements.index')">Announcements</x-responsive-nav-link>
             <x-responsive-nav-link :href="route('admin.memberships.index')">Memberships</x-responsive-nav-link>
             <x-responsive-nav-link :href="route('admin.exchange-rates.edit')">Exchange Rate</x-responsive-nav-link>
         @else
             <x-responsive-nav-link :href="route('home')">Home</x-responsive-nav-link>
             <x-responsive-nav-link :href="route('products.index')">Products</x-responsive-nav-link>
             @auth
+                <x-responsive-nav-link :href="route('dashboard')">Dashboard</x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('membership.show')">Membership</x-responsive-nav-link>
                 @if($catalogAccess)
                     <x-responsive-nav-link :href="route('cart.index')">Cart</x-responsive-nav-link>

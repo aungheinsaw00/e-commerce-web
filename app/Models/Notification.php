@@ -9,11 +9,15 @@ class Notification extends Model
 {
     public $timestamps = false;
 
-    const TYPE_ORDER_PLACED           = 'ORDER_PLACED';
-    const TYPE_ORDER_STATUS_UPDATED   = 'ORDER_STATUS_UPDATED';
-    const TYPE_REFUND_REQUESTED       = 'REFUND_REQUESTED';
-    const TYPE_REFUND_APPROVED        = 'REFUND_APPROVED';
-    const TYPE_REFUND_REJECTED        = 'REFUND_REJECTED';
+    const TYPE_ORDER_PLACED = 'ORDER_PLACED';
+
+    const TYPE_ORDER_STATUS_UPDATED = 'ORDER_STATUS_UPDATED';
+
+    const TYPE_REFUND_REQUESTED = 'REFUND_REQUESTED';
+
+    const TYPE_REFUND_APPROVED = 'REFUND_APPROVED';
+
+    const TYPE_REFUND_REJECTED = 'REFUND_REJECTED';
 
     protected $fillable = [
         'user_id', 'type', 'title', 'message', 'read_at', 'data',
@@ -25,7 +29,7 @@ class Notification extends Model
     {
         return [
             'data' => 'array',
-            'read_at'  => 'datetime',
+            'read_at' => 'datetime',
             'created_at' => 'datetime',
         ];
     }
@@ -61,7 +65,7 @@ class Notification extends Model
 
     public function isRead(): bool
     {
-        return !is_null($this->read_at);
+        return ! is_null($this->read_at);
     }
 
     public function getRouteAttribute(): ?string
@@ -69,14 +73,15 @@ class Notification extends Model
         $type = $this->type;
         $data = $this->data;
 
-        if (!$data) {
+        if (! $data) {
             return null;
         }
 
         switch ($type) {
             case self::TYPE_ORDER_PLACED:
-            case self::TYPE_ORDER_STATUS_UPDATED:
                 return isset($data['order_id']) ? route('admin.orders.show', $data['order_id']) : null;
+            case self::TYPE_ORDER_STATUS_UPDATED:
+                return isset($data['order_id']) ? route('orders.show', $data['order_id']) : null;
             case self::TYPE_REFUND_REQUESTED:
             case self::TYPE_REFUND_APPROVED:
             case self::TYPE_REFUND_REJECTED:
@@ -85,6 +90,7 @@ class Notification extends Model
                 if (isset($data['route'])) {
                     return $data['route'];
                 }
+
                 return null;
         }
     }

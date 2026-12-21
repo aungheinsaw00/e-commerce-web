@@ -104,6 +104,7 @@
 
                     <a href="{{ route('admin.inventory.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-800/60 hover:text-white {{ request()->routeIs('admin.inventory.*') ? 'text-sky-400' : '' }}">Inventory</a>
                     <a href="{{ route('admin.analytics.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-800/60 hover:text-white {{ request()->routeIs('admin.analytics.*') ? 'text-sky-400' : '' }}">Analytics</a>
+                    <a href="{{ route('admin.announcements.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-800/60 hover:text-white {{ request()->routeIs('admin.announcements.*') ? 'text-sky-400' : '' }}">Announcements</a>
                     <a href="{{ route('admin.memberships.index') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-800/60 hover:text-white {{ request()->routeIs('admin.memberships.*') ? 'text-sky-400' : '' }}">Memberships &amp; Payments</a>
                     <a href="{{ route('admin.exchange-rates.edit') }}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-800/60 hover:text-white {{ request()->routeIs('admin.exchange-rates.*') ? 'text-sky-400' : '' }}">Exchange Rate</a>
                     <a href="{{ route('admin.users.index') }}" 

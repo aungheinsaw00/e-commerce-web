@@ -169,6 +169,10 @@ Run Artisan through Sail, not as root on the host:
 ./vendor/bin/sail artisan migrate --seed
 ```
 
+## Trials, availability, and announcements
+
+New customers receive one 30-day trial after email verification. Admins can manage product availability/ETA and timed announcements. Active members can preorder and track shipments in `/dashboard`. See [implementation and upgrade guide](docs/TRIALS-PREORDERS-ANNOUNCEMENTS.md) for eligibility, fulfillment, expiry reminders, and deployment checks.
+
 ## Membership and pricing
 
 - Guests can browse product names/descriptions; photos and prices require active membership.

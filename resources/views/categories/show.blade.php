@@ -10,6 +10,7 @@
                 <div class="card">
                     <div class="card-body">
                         <h5 class="card-title">{{ $product->name }}</h5>
+                        <x-product-availability :product="$product" />
                         @if(auth()->user()?->canViewCatalogDetails())
                             <p class="card-text">{{ number_format($product->effective_price, 2) }} MMK</p>
                         @endif
