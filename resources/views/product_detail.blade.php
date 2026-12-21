@@ -16,13 +16,23 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-24">
 
-        {{-- Product Image --}}
-        <div class="bg-[#f5f5f7] rounded-[2rem] flex items-center justify-center h-[30rem] lg:h-[40rem] p-12 relative overflow-hidden">
-            <x-product-image
-                :url="$canViewDetails ? $product->image_url : null"
-                :alt="$product->name"
-                class="{{ $canViewDetails && $product->image_url ? 'h-full w-full max-h-full object-contain' : 'w-48 h-48 text-gray-300' }}"
-            />
+        {{-- Protected product gallery: no image URLs are emitted for guests or expired accounts. --}}
+        <div class="space-y-4">
+            @if($canViewDetails && count($product->imageUrls()))
+                @php $gallery = $product->imageUrls(); @endphp
+                <div x-data="{ current: @js(reset($gallery)) }" class="space-y-4">
+                    <div class="flex h-[30rem] items-center justify-center overflow-hidden rounded-[2rem] bg-[#f5f5f7] p-8 lg:h-[40rem]"><img :src="current" src="{{ reset($gallery) }}" alt="{{ $product->name }}" class="h-full w-full object-contain"></div>
+                    @if(count($gallery) > 1)
+                        <div class="grid grid-cols-4 gap-3">
+                            @foreach($gallery as $url)
+                                <button type="button" @click="current = @js($url)" aria-label="View product photo {{ $loop->iteration }}" class="rounded-xl border border-gray-200 bg-white p-2 focus:ring-2 focus:ring-blue-600"><img src="{{ $url }}" alt="{{ $product->name }} photo {{ $loop->iteration }}" loading="lazy" class="h-20 w-full object-contain"></button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @else
+                <div class="flex h-[30rem] items-center justify-center rounded-[2rem] bg-[#f5f5f7] p-12 lg:h-[40rem]"><x-product-image :url="null" :alt="$product->name" class="h-48 w-48 text-gray-300" /></div>
+            @endif
         </div>
 
         {{-- Product Info --}}
@@ -50,6 +60,12 @@
             @endif
 
             <p class="text-lg text-gray-600 leading-relaxed mb-10">{{ $product->description }}</p>
+
+            @if($product->brand)<p class="mb-3 text-sm text-gray-600">Brand: {{ $product->brand->name }}</p>@endif
+            @if($product->oem_number)<p class="mb-3 text-sm text-gray-600">OEM number: {{ $product->oem_number }}</p>@endif
+            @if($product->compatibility)
+                <div class="mb-6 text-sm text-gray-600"><p class="font-semibold">Verified compatibility</p><ul class="mt-1 list-disc pl-5">@foreach($product->compatibility as $vehicle)<li>{{ $vehicle }}</li>@endforeach</ul></div>
+            @endif
 
             {{-- Add to Cart Form --}}
             <div class="bg-gray-50/50 p-8 rounded-3xl border border-gray-100/80">

@@ -183,7 +183,7 @@ New customers receive one 30-day trial after email verification. Admins can mana
 
 ## Facebook product candidates
 
-The supplied initial Facebook batch can be previewed and imported as inactive drafts without overwriting existing products. The supplied logo and owner-confirmed public phone number are included. See [Facebook import and admin review](docs/FACEBOOK-IMPORT-333.md) for commands, provenance, missing photo/price/stock details, and publishing requirements.
+The supplied catalogue ZIP includes 14 product candidates and 30 saved photos. Preview or import it through the Artisan command or admin import screen; matching inactive FB333 drafts are enriched without duplicate products or resetting admin edits. Photos stay in private Laravel storage and require match review before publication. See [catalogue photo import and deployment handoff](docs/FACEBOOK-CATALOGUE-PHOTOS.md). The [original JSON-only import guide](docs/FACEBOOK-IMPORT-333.md) remains available for earlier batches.
 
 ## Deployment
 

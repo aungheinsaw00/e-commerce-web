@@ -35,7 +35,7 @@
                 <h2 id="facebook-import-heading" class="text-lg font-bold">Facebook import review</h2>
                 <span class="rounded-full border border-sky-200 bg-white px-3 py-1 text-xs font-semibold">{{ $product->is_active ? 'Reviewed product' : 'Inactive draft' }}</span>
             </div>
-            <p class="mt-2 leading-relaxed">This candidate was supplied from a 333 Facebook post. Its initial price and inventory are unconfirmed. The Facebook reference links are for admin review and do not load or publish product photos.</p>
+            <p class="mt-2 leading-relaxed">This candidate was supplied from a 333 Facebook post. Its initial price and inventory are unconfirmed. Source references and candidate photos are for admin review. They do not publish photos until you select and confirm the correct matches.</p>
             <dl class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
                     <dt class="font-semibold">Fitment to verify</dt>
@@ -63,8 +63,8 @@
                     <a href="{{ $photoLink }}" target="_blank" rel="noopener noreferrer" class="font-semibold underline decoration-sky-400 underline-offset-4">Source photo reference {{ $loop->iteration }}</a>
                 @endforeach
             </div>
-            @if(!$product->image_path)
-                <p class="mt-4 font-semibold">No product photo was included in the import. Upload the correct original photo through Product Media.</p>
+            @if(!$product->image_path && empty($importMetadata['photo_candidates']))
+                <p class="mt-4 font-semibold">No product photo was included in the import. Upload the correct original photo through Private product photos.</p>
             @endif
         </section>
     @endif
@@ -96,6 +96,7 @@
             <!-- Left 2 Columns: Main Info -->
             <div class="lg:col-span-2 space-y-8">
                 @include('admin.products.partials.availability-fields')
+                @include('admin.products.partials.identity-fields')
                 <!-- Product Information Card -->
                 <x-admin.card title="Basic Information">
                     <div class="space-y-6">
@@ -157,7 +158,7 @@
                 @if($isFacebookImport)
                     <x-admin.card title="Review before publication">
                         <div class="space-y-4 text-sm text-slate-700">
-                            <p class="text-xs leading-relaxed text-slate-500">Review the source, description, exact fitment and original photo. Complete both confirmations before enabling Display in store.</p>
+                            <p class="text-xs leading-relaxed text-slate-500">Review the source, description, identity and photos. Confirm the THB price, inventory, identity and correct photos before enabling Display in store.</p>
                             <input type="hidden" name="confirm_import_price" value="0">
                             <label class="flex items-start gap-3" for="confirm_import_price">
                                 <input type="checkbox" name="confirm_import_price" id="confirm_import_price" value="1" {{ old('confirm_import_price', $importMetadata['price_confirmed'] ?? false) ? 'checked' : '' }} class="mt-0.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500">
@@ -208,38 +209,7 @@
                     </div>
                 </x-admin.card>
 
-                <!-- Media Upload Zone -->
-                <x-admin.card title="Product Media">
-                    <div class="space-y-4" x-data="{ preview: '{{ $product->image_url ?? '' }}' }">
-                        <!-- Image Preview Grid -->
-                        <div class="h-44 border-2 border-dashed border-slate-200 hover:border-sky-400 transition-colors rounded-2xl flex items-center justify-center p-3 relative bg-slate-50 overflow-hidden group">
-                            <template x-if="preview">
-                                <img :src="preview" class="h-full w-full object-cover rounded-xl group-hover:scale-105 transition duration-300">
-                            </template>
-                            <template x-if="!preview">
-                                <div class="text-center p-4">
-                                    <svg class="w-10 h-10 text-slate-300 mx-auto mb-2 group-hover:text-sky-500 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                    </svg>
-                                    <span class="text-xs font-semibold text-slate-500">Upload Image Cover</span>
-                                </div>
-                            </template>
-                        </div>
-                        
-                        <!-- File Input Button -->
-                        <div>
-                            <input type="file" name="image" id="image" accept="image/*" class="hidden"
-                                   @change="const file = $event.target.files[0]; if (file) { preview = URL.createObjectURL(file); }">
-                            <label for="image" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-slate-200 text-slate-600 hover:text-slate-800 hover:bg-slate-50 rounded-xl font-semibold text-xs uppercase tracking-wider cursor-pointer shadow-sm transition">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                                </svg>
-                                Update File
-                            </label>
-                            <p class="text-xxs text-slate-400 font-semibold text-center mt-2 uppercase tracking-wide">Leave empty to keep current image</p>
-                        </div>
-                    </div>
-                </x-admin.card>
+                @include('admin.products.partials.photo-fields')
 
                 <!-- Actions -->
                 <div class="bg-slate-900 rounded-2xl p-4 shadow-lg shadow-slate-950/20 border border-slate-850">
@@ -254,5 +224,15 @@
 
         </div>
     </form>
+
+    <section class="rounded-2xl border border-rose-200 bg-white p-6">
+        <h2 class="text-base font-semibold text-slate-800">Archive product</h2>
+        <p class="mt-2 text-sm text-slate-500">This removes the product from the storefront. Existing orders and shared private source photos are retained.</p>
+        <form action="{{ route('admin.products.destroy', $product) }}" method="POST" class="mt-4" onsubmit="return confirm('Archive this product? Existing orders and shared photos will be retained.');">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">Archive product</button>
+        </form>
+    </section>
 </div>
 @endsection

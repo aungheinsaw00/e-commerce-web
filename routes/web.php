@@ -100,6 +100,7 @@ Route::get('/dashboard', MemberDashboardController::class)
 
 require __DIR__.'/member-features.php';
 require __DIR__.'/announcements.php';
+require __DIR__.'/catalogue-imports.php';
 
 require __DIR__.'/membership.php';
 require __DIR__.'/pricing.php';

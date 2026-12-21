@@ -15,7 +15,7 @@ class Product extends Model
     protected $fillable = [
         'name', 'slug', 'description', 'category_id', 'brand_id', 'made_in', 'compatibility',
         'base_price', 'images', 'is_active', 'import_metadata',
-        'availability_status', 'delivery_min_days', 'delivery_max_days', 'expected_arrival_date',
+        'availability_status', 'delivery_min_days', 'delivery_max_days', 'expected_arrival_date', 'oem_number',
     ];
 
     public const AVAILABILITY_IN_STOCK = 'in_stock';
@@ -144,13 +144,30 @@ class Product extends Model
         return is_array($images) ? ($images[0] ?? null) : null;
     }
 
-    public function imageUrl(): ?string
+    public function imageUrl(int $index = 0): ?string
     {
-        if (! auth()->user()?->canViewCatalogDetails() || ! $this->image_path) {
+        $user = auth()->user();
+        if (! $user?->canViewCatalogDetails() || (! $user->isAdmin() && (! $this->is_active || $this->trashed()))) {
+            return null;
+        }
+        $path = $this->images[$index] ?? null;
+        if (! is_string($path) || ! str_starts_with($path, 'products/') || str_contains($path, '..') || str_contains($path, '\\')) {
             return null;
         }
 
-        return route('products.image', ['product' => $this->id, 'index' => 0]);
+        return route('products.image', ['product' => $this->id, 'index' => $index]);
+    }
+
+    public function imageUrls(): array
+    {
+        $urls = [];
+        foreach (array_keys($this->images ?? []) as $index) {
+            if ($url = $this->imageUrl((int) $index)) {
+                $urls[$index] = $url;
+            }
+        }
+
+        return $urls;
     }
 
     public function getImageUrlAttribute(): ?string

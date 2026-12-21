@@ -20,7 +20,7 @@ class CatalogQuery
 
         return $query->select([
             'id', 'category_id', 'brand_id', 'name', 'slug', 'description',
-            'made_in', 'compatibility', 'is_active',
+            'made_in', 'compatibility', 'oem_number', 'is_active',
             'availability_status', 'delivery_min_days', 'delivery_max_days', 'expected_arrival_date',
         ])->with([
             'defaultVariant' => fn ($q) => $q->select($variantFields)->with('inventory'),

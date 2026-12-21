@@ -1,5 +1,7 @@
 # 333 Facebook candidate import
 
+This document describes the original JSON-only batch. The newer ZIP with actual photo files is covered in [Facebook catalogue and private photo import](FACEBOOK-CATALOGUE-PHOTOS.md). That workflow enriches existing inactive drafts, stages photos privately for admin matching, and keeps the JSON-only command available.
+
 This batch comes from the supplied `333_Facebook_Product_Import.zip`. Its data file contains **14 product candidates** with descriptions, internal FB333 identifiers, proposed categories/brands, fitment review notes, and Facebook source references. It is an initial batch, not a complete Facebook Page export.
 
 The supplied package contains **no original product photo files, confirmed THB prices, confirmed stock quantities, OEM numbers, phone number, address, or other business contact details**. Source photo URLs identify posts for manual review; they are not image downloads. The separately supplied Triple Three logo is used for site branding.

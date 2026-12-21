@@ -4,9 +4,11 @@ These instructions prepare a release for review. **Do not run the production rol
 
 The trials/preorder/announcement release also requires working email verification and the hourly membership expiry command via the existing scheduler. Review [the feature upgrade guide](TRIALS-PREORDERS-ANNOUNCEMENTS.md) before rollout.
 
+The photo-catalogue release adds private ZIP import and multiple-photo review. Read [FACEBOOK-CATALOGUE-PHOTOS.md](FACEBOOK-CATALOGUE-PHOTOS.md) for source-file handling, preview/apply commands, upload limits, staging checks and verified photo selection. Product photos and the source ZIP must remain outside the public repository and web root.
+
 ## Runtime and services
 
-Use Ubuntu 24.04 LTS with Nginx, PHP 8.3 FPM and CLI, MySQL 8, Redis, Supervisor, Composer 2, and Node 22.12+ for the asset build. The app requires PHP extensions `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`, `pcre`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`, and Redis (`phpredis`). Use SQLite/PDO SQLite and GD for the isolated automated tests.
+Use Ubuntu 24.04 LTS with Nginx, PHP 8.3 FPM and CLI, MySQL 8, Redis, Supervisor, Composer 2, and Node 22.12+ for the asset build. The app requires PHP extensions `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`, `pcre`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`, and Redis (`phpredis`). The photo catalogue importer also requires ZipArchive (`ext-zip`). Use SQLite/PDO SQLite and GD for the isolated automated tests.
 
 On an Ubuntu server with the standard PHP 8.3 packages:
 
